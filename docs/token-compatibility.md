@@ -47,3 +47,7 @@ Do not force a refresh with the production refresh token from a second process.
 See [RFC 9700 section 4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14)
 for the general risk of rotation and refresh-token replay; Monimoto's exact
 policy has not been confirmed.
+
+## 0.1.8 update
+
+The runtime stops retrying a refresh grant after an ambiguous response, transport failure, or cancellation after the request begins. The guard is in-memory and cannot guarantee safety across a restart. No live token was tested. See [APK research](apk-research-0.1.8.md).

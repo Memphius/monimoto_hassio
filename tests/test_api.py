@@ -10,6 +10,7 @@ package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components
 sys.modules["monimoto"] = package
 
 from monimoto.api import MonimotoApiClient, MonimotoApiError, MonimotoAuthError, TokenData
+from monimoto.route_policy import is_allowed_request
 from monimoto.models import MonimotoDevice, MonimotoReport, newest_report, coordinates, latest_gps_fix, gps_fix_time
 
 
@@ -22,7 +23,7 @@ class Response:
     async def __aexit__(self, *exc):
         pass
     async def json(self, **kwargs):
-        if isinstance(self.data, Exception):
+        if isinstance(self.data, BaseException):
             raise self.data
         return self.data
 
@@ -276,6 +277,87 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(attempts, ["rotated", "rotated"])
         self.assertEqual([call[0] for call in s.calls], ["post", "get"])
         self.assertEqual(c.diagnostics()["refresh_result"], "ok")
+
+    async def test_unreviewed_routes_never_sent(self):
+        for method, path, stage in (
+            ("delete", "/device/fixture/reports/location", "reports"),
+            ("post", "/device/fixture/photo", "command"),
+            ("get", "/device/fixture/check", "reports"),
+            ("get", "/devices/config", "devices"),
+            ("post", "/app", "login"),
+            ("get", "/device/fixture/location/sharing", "reports"),
+        ):
+            with self.subTest(path=path):
+                s = Session()
+                c = client(s, allow_commands=True)
+                with self.assertRaisesRegex(MonimotoApiError, "route_not_allowed"):
+                    await c._request(method, path, stage=stage)
+                self.assertEqual(s.calls, [])
+                self.assertEqual(c.diagnostics()["last_request"]["stage"], "policy")
+
+    async def test_refresh_network_failure_not_replayed(self):
+        for status, response in ((503, {}), (200, ValueError("private")), (200, {})):
+            with self.subTest(status=status):
+                s = Session((status, response))
+                c = client(s, expired=True)
+                before = c.token.as_storage_dict()
+                with self.assertRaises(MonimotoApiError):
+                    await c.async_get_devices()
+                self.assertTrue(c.diagnostics()["refresh_outcome_unknown"])
+                with self.assertRaisesRegex(MonimotoApiError, "previous_refresh_outcome_unknown"):
+                    await c.async_get_devices()
+                self.assertEqual(c.token.as_storage_dict(), before)
+                self.assertEqual(len(s.calls), 1)
+
+    async def test_cancelled_refresh_not_replayed(self):
+        s = Session((200, asyncio.CancelledError()))
+        c = client(s, expired=True)
+        with self.assertRaises(asyncio.CancelledError):
+            await c.async_get_devices()
+        with self.assertRaisesRegex(MonimotoApiError, "previous_refresh_outcome_unknown"):
+            await c.async_get_devices()
+        self.assertEqual(len(s.calls), 1)
+
+    async def test_417_diagnostic_survives_later_success(self):
+        s = Session((417, {"private": "do-not-export"}), (200, []))
+        c = client(s)
+        with self.assertRaises(MonimotoAuthError):
+            await c.async_request_email_login()
+        await c.async_get_devices()
+        d = c.diagnostics()
+        self.assertEqual(d["last_client_rejection"]["stage"], "login")
+        self.assertEqual(d["last_client_rejection"]["http_status"], 417)
+        self.assertEqual(d["stage_history"]["devices"]["result"], "ok")
+        self.assertNotIn("do-not-export", str(d))
+        self.assertNotIn("test-token", str(d))
+
+    async def test_rate_limit_during_refresh_not_marked_ambiguous(self):
+        c = client(Session((429, {})), expired=True)
+        with self.assertRaises(MonimotoApiError):
+            await c.async_get_devices()
+        self.assertFalse(c.diagnostics()["refresh_outcome_unknown"])
+
+
+class RoutePolicyTests(unittest.TestCase):
+    def test_existing_read_and_auth_routes(self):
+        for method, path, stage in (
+            ("post", "/auth/login", "login"),
+            ("post", "/auth/confirm", "confirm"),
+            ("post", "/auth/tokens", "refresh"),
+            ("get", "/devices", "devices"),
+            ("get", "/device/fixture-1/reports", "reports"),
+        ):
+            self.assertTrue(is_allowed_request(method, path, stage, allow_commands=False))
+
+    def test_path_escape_rejected(self):
+        for name in ("..", "%2E%2E", "%2F", "%5c", "%00", "%252F", "unescaped?x"):
+            self.assertFalse(is_allowed_request("get", f"/device/{name}/reports", "reports", allow_commands=False))
+
+    def test_existing_commands_require_opt_in(self):
+        for action in ("track", "snooze", "alarm"):
+            path = f"/device/fixture/{action}"
+            self.assertFalse(is_allowed_request("post", path, "command", allow_commands=False))
+            self.assertTrue(is_allowed_request("post", path, "command", allow_commands=True))
 
 
 class ModelTests(unittest.TestCase):

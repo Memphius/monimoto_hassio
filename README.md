@@ -5,7 +5,7 @@
 
 Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-> **Development branch / 0.1.7 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
+> **Development branch / 0.1.8 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
 ## How it works
 
@@ -44,6 +44,10 @@ Open Settings → Devices & services → Monimoto → three-dot menu → Downloa
 ## Authentication research
 
 See [research findings and sources](docs/api-research.md). A trade publication reported an enterprise API, but the availability of supported personal API credentials is unconfirmed. The documented behavior of the official app is not an API specification. The 0.1.5 candidate differentiates HTTP 401, 403, 417, 429 and server failures, honors a rate-limit cooldown in the current client, and offers explicit reauthorization of the same account. Do not treat this as a solution to HTTP 417.
+
+## APK research (0.1.8)
+
+See [static Android route inventory and version-control findings](docs/apk-research-0.1.8.md). Additional routes are not enabled. The location-report path discovered in the app uses DELETE, and the photo path uses POST; neither is an allowed read. A route guard and additional token/HTTP 417 diagnostics protect the candidate without impersonating the official app.
 
 ## Upgrade safety and token renewal
 
