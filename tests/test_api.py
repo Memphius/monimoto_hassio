@@ -14,8 +14,9 @@ from monimoto.models import MonimotoDevice, MonimotoReport, newest_report, coord
 
 
 class Response:
-    def __init__(self, status, data):
+    def __init__(self, status, data, headers=None):
         self.status, self.data = status, data
+        self.headers = headers or {}
     async def __aenter__(self):
         return self
     async def __aexit__(self, *exc):
@@ -87,6 +88,65 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(MonimotoApiError, "rate_limited"):
             await client(s).async_get_devices()
         self.assertEqual(len(s.calls), 1)
+
+    async def test_rate_limit_blocks_subsequent_requests(self):
+        s = Session((429, {}, {"Retry-After": "1800"}))
+        c = client(s)
+        for _ in range(2):
+            with self.assertRaisesRegex(MonimotoApiError, "rate_limited"):
+                await c.async_get_devices()
+        self.assertEqual(len(s.calls), 1)
+        self.assertGreaterEqual(c.diagnostics()["cooldown_seconds_remaining"], 1799)
+        self.assertEqual(c.diagnostics()["last_request"]["result"], "cooldown")
+
+    async def test_5xx_during_refresh_not_auth_failure(self):
+        s = Session((503, {"private": "do-not-export"}))
+        c = client(s, expired=True)
+        try:
+            await c.async_get_devices()
+        except MonimotoAuthError:
+            self.fail("Server outage must not start reauthentication")
+        except MonimotoApiError as err:
+            self.assertEqual(str(err), "http_503")
+        else:
+            self.fail("Expected error")
+        self.assertEqual(c.diagnostics()["last_request"], {"stage": "refresh", "http_status": 503, "result": "http_error"})
+
+    async def test_diagnostics_no_request_payload(self):
+        c = client(Session((417, {"private": "do-not-export"})))
+        with self.assertRaises(MonimotoAuthError):
+            await c.async_request_email_login()
+        self.assertEqual(c.diagnostics()["last_request"], {"stage": "login", "http_status": 417, "result": "client_rejected"})
+        for value in ("test-token", "test-refresh", "test-secret", "test@example.invalid", "do-not-export"):
+            self.assertNotIn(value, repr(c.diagnostics()))
+
+    async def test_invalid_devices_not_empty_account(self):
+        c = client(Session((200, {"private": "do-not-export"})))
+        with self.assertRaisesRegex(MonimotoApiError, "invalid_payload"):
+            await c.async_get_devices()
+        self.assertEqual(c.diagnostics()["last_request"]["result"], "invalid_payload")
+
+    async def test_missing_device_id_rejected(self):
+        c = client(Session((200, [{}])))
+        with self.assertRaisesRegex(MonimotoApiError, "invalid_payload"):
+            await c.async_get_devices()
+
+    async def test_invalid_reports_not_empty(self):
+        c = client(Session((200, [None])))
+        with self.assertRaisesRegex(MonimotoApiError, "invalid_payload"):
+            await c.async_get_reports("fixture", from_unix=100)
+        self.assertEqual(c.diagnostics()["last_request"]["stage"], "reports")
+
+    async def test_client_credentials_required_no_request_diagnostics(self):
+        c = client(Session(), credentials=False)
+        with self.assertRaises(MonimotoAuthError):
+            await c.async_request_email_login()
+        self.assertEqual(c.diagnostics()["request_count"], 0)
+        self.assertEqual(c.diagnostics()["last_request"]["result"], "client_credentials_required")
+
+    async def test_retry_after_default(self):
+        self.assertEqual(MonimotoApiClient._retry_delay("invalid"), 900)
+        self.assertEqual(MonimotoApiClient._retry_delay("1"), 900)
 
     async def test_rotation_persist(self):
         s = Session((200, {"access_token": "new", "refresh_token": "rotated", "expires_in": 60}), (200, []))

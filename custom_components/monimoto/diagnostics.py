@@ -10,6 +10,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
             entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)),
         "token_present": bool(entry.data.get(TOKEN_STORAGE_KEY)),
         "last_update_success": coordinator.last_update_success,
+        "api": entry.runtime_data.client.diagnostics(),
         "device_count": len(devices),
         "devices_with_report": sum(d.last_report is not None for d in devices),
         "devices_with_battery": sum(d.battery_percentage is not None for d in devices),

@@ -17,12 +17,27 @@
         "data": {
           "email_code": "E-mailcode"
         }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw autoriseren",
+        "description": "Gebruik alleen door Monimoto verstrekte clientgegevens voor dit bestaande account.",
+        "data": {
+          "client_id": "API-client-ID",
+          "client_secret": "API-clientgeheim"
+        }
       }
     },
     "error": {
       "cannot_connect": "Kan geen verbinding maken",
       "authorize_failed": "Autorisatie mislukt",
-      "client_rejected": "Monimoto weigert deze client (HTTP 417). Neem contact op met Monimoto."
+      "client_rejected": "Monimoto weigert deze client (HTTP 417). Neem contact op met Monimoto.",
+      "rate_limited": "Monimoto beperkt het aantal aanvragen. Wacht minstens 15 minuten en probeer later opnieuw.",
+      "invalid_auth": "API-clientgegevens geweigerd. Gebruik alleen door Monimoto verstrekte gegevens.",
+      "forbidden": "Monimoto weigert toegang (HTTP 403). Neem contact op met Monimoto."
+    },
+    "abort": {
+      "reauth_successful": "Herauthenticatie geslaagd",
+      "already_configured": "Account al geconfigureerd"
     }
   },
   "options": {
