@@ -35,17 +35,6 @@ class RuntimeData:
     coordinator: MonimotoCoordinator
 
 
-async def _async_save_token_if_changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    runtime: RuntimeData = entry.runtime_data
-    token = runtime.client.token
-    if not token:
-        return
-
-    new_data = dict(entry.data)
-    new_data[TOKEN_STORAGE_KEY] = token.as_storage_dict()
-    hass.config_entries.async_update_entry(entry, data=new_data)
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     session = async_get_clientsession(hass)
 
@@ -71,15 +60,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if token_data:
         try:
             client.set_token(TokenData.from_storage_dict(token_data))
-        except Exception as err:
-            _LOGGER.warning("Invalid stored token data")
+        except (ValueError, KeyError, TypeError, AttributeError, MonimotoAuthError):
+            raise ConfigEntryAuthFailed("Invalid stored token data") from None
 
     coordinator = MonimotoCoordinator(hass, entry, client)
 
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = RuntimeData(client=client, coordinator=coordinator)
-    await _async_save_token_if_changed(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     runtimes = hass.data.setdefault(DOMAIN, {})

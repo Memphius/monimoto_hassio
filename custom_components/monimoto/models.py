@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+import math
 
 
 def _dt_from_unix(value: int | float | None) -> datetime | None:
@@ -84,6 +85,8 @@ class MonimotoDevice:
     last_known_location_updated_at: datetime | None
     last_report: MonimotoReport | None
     raw: dict[str, Any]
+    cloud_poll_at: datetime | None = None
+    gps_fix: tuple[float, float, datetime | None] | None = None
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> "MonimotoDevice":
@@ -96,14 +99,11 @@ class MonimotoDevice:
         )
 
         embedded_reports = data.get("reports") or []
-        last_report = (
-            newest_report([MonimotoReport.from_api(r) for r in embedded_reports])
-            if embedded_reports
-            else None
-        )
+        reports = [MonimotoReport.from_api(r) for r in embedded_reports]
+        last_report = newest_report(reports)
 
         blename = data.get("blename", "")
-        return cls(
+        device = cls(
             device_id=blename or data.get("imei") or data.get("uid") or "unknown",
             blename=blename,
             name=data.get("mm_name") or blename or "Monimoto",
@@ -132,6 +132,8 @@ class MonimotoDevice:
             last_report=last_report,
             raw={},
         )
+        device.gps_fix = latest_gps_fix(device, reports)
+        return device
 
 
 def newest_report(reports):
@@ -139,11 +141,35 @@ def newest_report(reports):
     return max(valid, key=lambda r: r.timestamp, default=None)
 
 
+def valid_coordinates(latitude, longitude):
+    return (
+        type(latitude) in (float, int) and type(longitude) in (float, int)
+        and -90 <= latitude <= 90 and -180 <= longitude <= 180
+        and math.isfinite(latitude) and math.isfinite(longitude)
+    )
+
+
+def latest_gps_fix(device, reports=(), previous=None):
+    """Select a complete GPS pair with its own timestamp, not the last report's."""
+    candidates = []
+    if device.gps_fix:
+        candidates.append(device.gps_fix)
+    if valid_coordinates(device.latitude, device.longitude):
+        candidates.append((device.latitude, device.longitude, device.last_known_location_updated_at))
+    for report in (device.last_report, *reports):
+        if report and valid_coordinates(report.latitude, report.longitude):
+            candidates.append((report.latitude, report.longitude, report.timestamp))
+    if previous:
+        candidates.append(previous)
+    # Prefer newest dated position. If all dates are unknown prefer current payload.
+    return max(candidates, key=lambda fix: fix[2] or datetime.min.replace(tzinfo=UTC), default=None)
+
+
 def coordinates(device):
-    report = device.last_report
-    if report and report.latitude is not None and report.longitude is not None:
-        if not device.last_known_location_updated_at or (report.timestamp and report.timestamp >= device.last_known_location_updated_at):
-            return report.latitude, report.longitude
-    if device.latitude is not None and device.longitude is not None:
-        return device.latitude, device.longitude
-    return None, None
+    fix = device.gps_fix or latest_gps_fix(device)
+    return fix[:2] if fix else (None, None)
+
+
+def gps_fix_time(device):
+    fix = device.gps_fix or latest_gps_fix(device)
+    return fix[2] if fix else None

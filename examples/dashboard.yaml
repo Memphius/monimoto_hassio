@@ -13,12 +13,15 @@ cards:
       - type: tile
         entity: sensor.monimoto_key_battery
   - type: entities
-    title: Last received data
+    title: Last received data (not live tracking)
     entities:
+      - sensor.monimoto_last_cloud_poll
       - sensor.monimoto_last_report_time
+      - sensor.monimoto_gps_fix_time
       - sensor.monimoto_last_known_location_updated_at
       - sensor.monimoto_gsm_level
       - binary_sensor.monimoto_battery_low
+      - binary_sensor.monimoto_battery_fault
   - type: map
     entities:
       - device_tracker.monimoto_location
