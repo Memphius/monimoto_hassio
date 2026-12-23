@@ -10,7 +10,7 @@ from .entity import MonimotoEntity
 
 
 class MonimotoSnoozeNumber(MonimotoEntity, NumberEntity):
-    _attr_name = "Snooze duration (local only)"
+    _attr_translation_key = "snooze_duration"
     _attr_entity_registry_enabled_default = False
     _attr_icon = "mdi:timer-sand"
     _attr_native_min_value = 60

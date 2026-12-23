@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monimoto",
+        "description": "Utiliza únicamente credenciales de cliente API emitidas por Monimoto. No se ha verificado el inicio de sesión nuevo.",
+        "data": {
+          "email": "Correo electrónico",
+          "poll_interval": "Intervalo de consulta (segundos)",
+          "client_id": "ID de cliente de API",
+          "client_secret": "Secreto de cliente de API"
+        }
+      },
+      "authorize": {
+        "title": "Confirmar el código de correo",
+        "description": "Introduce el código enviado a {email}.",
+        "data": {
+          "email_code": "Código de correo"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autorizar",
+        "description": "Usa solo las credenciales de cliente emitidas por Monimoto para esta cuenta existente.",
+        "data": {
+          "client_id": "ID de cliente de API",
+          "client_secret": "Secreto de cliente de API"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se puede conectar",
+      "authorize_failed": "Error de autorización",
+      "client_rejected": "Monimoto rechazó este cliente (HTTP 417). Contacta con Monimoto.",
+      "rate_limited": "Monimoto limita las solicitudes. Espera al menos 15 minutos antes de volver a intentarlo.",
+      "invalid_auth": "Autenticación del cliente API rechazada. Usa solo credenciales emitidas por Monimoto.",
+      "forbidden": "Monimoto denegó el acceso (HTTP 403). Contacta con Monimoto."
+    },
+    "abort": {
+      "reauth_successful": "Reautenticación correcta",
+      "already_configured": "Cuenta ya configurada"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Monimoto",
+        "data": {
+          "poll_interval": "Intervalo de consulta (segundos)",
+          "allow_commands": "Permitir comandos del rastreador (no recomendado)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_percentage": {
+        "name": "Nivel de batería"
+      },
+      "key_battery": {
+        "name": "Batería de la llave"
+      },
+      "temperature": {
+        "name": "Temperatura del rastreador"
+      },
+      "sim_status": {
+        "name": "Estado de la SIM"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "device_status": {
+        "name": "Estado del dispositivo"
+      },
+      "last_message": {
+        "name": "Último mensaje"
+      },
+      "last_report_time": {
+        "name": "Último informe del rastreador"
+      },
+      "last_known_location_updated_at": {
+        "name": "Actualización de la última ubicación conocida"
+      },
+      "regular_ping_interval_min": {
+        "name": "Intervalo de informe periódico"
+      },
+      "last_cloud_poll": {
+        "name": "Última consulta en la nube correcta"
+      },
+      "gps_fix_time": {
+        "name": "Última posición GPS"
+      },
+      "modem_firmware": {
+        "name": "Firmware del módem"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "gsm_level": {
+        "name": "Nivel de señal GSM"
+      },
+      "last_latitude": {
+        "name": "Última latitud"
+      },
+      "last_longitude": {
+        "name": "Última longitud"
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Batería baja"
+      },
+      "battery_faulty": {
+        "name": "Fallo de batería"
+      },
+      "battery_charging": {
+        "name": "Batería cargando"
+      },
+      "sim_deactivated": {
+        "name": "SIM desactivada"
+      },
+      "tracking_enabled": {
+        "name": "Seguimiento activado"
+      }
+    },
+    "button": {
+      "refresh_now": {
+        "name": "Actualizar ahora"
+      },
+      "start_tracking": {
+        "name": "Iniciar seguimiento"
+      },
+      "stop_tracking": {
+        "name": "Detener seguimiento"
+      },
+      "trigger_alarm": {
+        "name": "Activar alarma"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Ubicación"
+      }
+    },
+    "number": {
+      "snooze_duration": {
+        "name": "Duración de pausa (solo local)"
+      }
+    },
+    "select": {
+      "tracking_mode": {
+        "name": "Modo de seguimiento",
+        "state": {
+          "off": "Desactivado",
+          "on": "Activado"
+        }
+      }
+    }
+  }
+}

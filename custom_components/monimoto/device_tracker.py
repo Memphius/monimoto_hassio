@@ -11,7 +11,7 @@ from .models import coordinates
 
 
 class MonimotoTracker(MonimotoEntity, TrackerEntity):
-    _attr_name = "Location"
+    _attr_translation_key = "location"
     _attr_icon = "mdi:map-marker"
 
     def __init__(self, coordinator, device_id: str) -> None:

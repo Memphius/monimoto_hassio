@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monimoto",
+        "description": "Utilisez uniquement les identifiants client API fournis par Monimoto. Les nouvelles connexions ne sont pas vérifiées.",
+        "data": {
+          "email": "Adresse e-mail",
+          "poll_interval": "Intervalle de consultation (secondes)",
+          "client_id": "Identifiant client API",
+          "client_secret": "Secret client API"
+        }
+      },
+      "authorize": {
+        "title": "Confirmer le code reçu par e-mail",
+        "description": "Saisissez le code envoyé à {email}.",
+        "data": {
+          "email_code": "Code reçu par e-mail"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Autoriser à nouveau",
+        "description": "Utilisez uniquement les identifiants client fournis par Monimoto pour ce compte existant.",
+        "data": {
+          "client_id": "Identifiant client API",
+          "client_secret": "Secret client API"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connexion impossible",
+      "authorize_failed": "Échec de l’autorisation",
+      "client_rejected": "Monimoto a refusé ce client (HTTP 417). Contactez Monimoto.",
+      "rate_limited": "Monimoto limite les requêtes. Attendez au moins 15 minutes avant de réessayer.",
+      "invalid_auth": "Authentification du client API refusée. Utilisez uniquement les identifiants fournis par Monimoto.",
+      "forbidden": "Monimoto a refusé l’accès (HTTP 403). Contactez Monimoto."
+    },
+    "abort": {
+      "reauth_successful": "Réauthentification réussie",
+      "already_configured": "Compte déjà configuré"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Monimoto",
+        "data": {
+          "poll_interval": "Intervalle de consultation (secondes)",
+          "allow_commands": "Autoriser les commandes du traceur (déconseillé)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_percentage": {
+        "name": "Niveau de batterie"
+      },
+      "key_battery": {
+        "name": "Batterie de la clé"
+      },
+      "temperature": {
+        "name": "Température du traceur"
+      },
+      "sim_status": {
+        "name": "État de la SIM"
+      },
+      "firmware": {
+        "name": "Micrologiciel"
+      },
+      "device_status": {
+        "name": "État de l’appareil"
+      },
+      "last_message": {
+        "name": "Dernier message"
+      },
+      "last_report_time": {
+        "name": "Dernier rapport du traceur"
+      },
+      "last_known_location_updated_at": {
+        "name": "Mise à jour de la dernière position connue"
+      },
+      "regular_ping_interval_min": {
+        "name": "Intervalle de rapport régulier"
+      },
+      "last_cloud_poll": {
+        "name": "Dernière consultation cloud réussie"
+      },
+      "gps_fix_time": {
+        "name": "Dernière position GPS"
+      },
+      "modem_firmware": {
+        "name": "Micrologiciel du modem"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "gsm_level": {
+        "name": "Niveau du signal GSM"
+      },
+      "last_latitude": {
+        "name": "Dernière latitude"
+      },
+      "last_longitude": {
+        "name": "Dernière longitude"
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Batterie faible"
+      },
+      "battery_faulty": {
+        "name": "Défaut de batterie"
+      },
+      "battery_charging": {
+        "name": "Batterie en charge"
+      },
+      "sim_deactivated": {
+        "name": "SIM désactivée"
+      },
+      "tracking_enabled": {
+        "name": "Suivi activé"
+      }
+    },
+    "button": {
+      "refresh_now": {
+        "name": "Actualiser maintenant"
+      },
+      "start_tracking": {
+        "name": "Démarrer le suivi"
+      },
+      "stop_tracking": {
+        "name": "Arrêter le suivi"
+      },
+      "trigger_alarm": {
+        "name": "Déclencher l’alarme"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Position"
+      }
+    },
+    "number": {
+      "snooze_duration": {
+        "name": "Durée de pause (locale uniquement)"
+      }
+    },
+    "select": {
+      "tracking_mode": {
+        "name": "Mode de suivi",
+        "state": {
+          "off": "Désactivé",
+          "on": "Activé"
+        }
+      }
+    }
+  }
+}

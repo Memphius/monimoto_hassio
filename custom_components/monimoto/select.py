@@ -10,7 +10,7 @@ from .entity import MonimotoEntity
 
 
 class MonimotoTrackingSelect(MonimotoEntity, SelectEntity):
-    _attr_name = "Tracking mode"
+    _attr_translation_key = "tracking_mode"
     _attr_entity_registry_enabled_default = False
     _attr_icon = "mdi:map-marker-path"
     _attr_options = ["off", "on"]
