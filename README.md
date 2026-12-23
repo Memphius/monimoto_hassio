@@ -5,7 +5,7 @@
 
 Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-> **Development branch / 0.1.4 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
+> **Development branch / 0.1.5 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
 ## How it works
 
@@ -34,7 +34,11 @@ Manual installation: copy `custom_components/monimoto` into your HA configuratio
 
 ## Diagnostics and privacy
 
-Open Settings → Devices & services → Monimoto → three-dot menu → Download diagnostics. The candidate exports counts, poll interval and status only. Do not upload raw cloud payloads, coordinates, serials, email, tokens or logs containing credentials. Existing registry entries, prior recorder history and backups are not erased by an upgrade. Existing enabled private sensors should be disabled manually if not needed; consider Recorder exclusions for location entities. Home Assistant stores config-entry credentials locally; protect backups.
+Open Settings → Devices & services → Monimoto → three-dot menu → Download diagnostics. The candidate exports counts, poll interval, request-stage enum, HTTP status, cooldown and credential-presence flags only. No raw response bodies or headers are exported. Do not upload raw cloud payloads, coordinates, serials, email, tokens or logs containing credentials. Existing registry entries, prior recorder history and backups are not erased by an upgrade. Existing enabled private sensors should be disabled manually if not needed; consider Recorder exclusions for location entities. Home Assistant stores config-entry credentials locally; protect backups.
+
+## Authentication research
+
+See [research findings and sources](docs/api-research.md). A trade publication reported an enterprise API, but the availability of supported personal API credentials is unconfirmed. The documented behavior of the official app is not an API specification. The 0.1.5 candidate differentiates HTTP 401, 403, 417, 429 and server failures, honors a rate-limit cooldown in the current client, and offers explicit reauthorization of the same account. Do not treat this as a solution to HTTP 417.
 
 ## Examples
 

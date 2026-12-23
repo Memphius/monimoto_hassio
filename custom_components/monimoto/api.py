@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import math
+import time
+from email.utils import parsedate_to_datetime
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -18,6 +21,10 @@ from .models import MonimotoDevice, MonimotoReport
 
 class MonimotoApiError(Exception):
     """Sanitized API failure."""
+
+
+class MonimotoRateLimitError(MonimotoApiError):
+    """Server requested a pause; never retry inside this request."""
 
 
 class MonimotoAuthError(MonimotoApiError):
@@ -81,6 +88,34 @@ class MonimotoApiClient:
         self._allow_commands = allow_commands
         self._token = None
         self._refresh_lock = asyncio.Lock()
+        self._cooldown_until = 0.0
+        self._last_request = {"stage": None, "http_status": None, "result": "not_attempted"}
+        self._request_count = 0
+
+    def diagnostics(self):
+        return {
+            "last_request": dict(self._last_request),
+            "request_count": self._request_count,
+            "cooldown_seconds_remaining": max(0, math.ceil(self._cooldown_until - time.monotonic())),
+            "client_credentials_present": bool(self._client_id and self._client_secret),
+        }
+
+    def _record(self, stage, status, result):
+        self._last_request = {"stage": stage, "http_status": status, "result": result}
+
+    @staticmethod
+    def _retry_delay(value):
+        try:
+            if value and str(value).strip().isdigit():
+                return max(900, int(value))
+            if value:
+                date = parsedate_to_datetime(value)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=UTC)
+                return max(900, math.ceil((date - datetime.now(UTC)).total_seconds()))
+        except (ValueError, TypeError, OverflowError):
+            pass
+        return 900
 
     @property
     def token(self):
@@ -95,8 +130,9 @@ class MonimotoApiClient:
             self._on_token(token)
         return token
 
-    def _basic_auth(self):
+    def _basic_auth(self, stage):
         if not self._client_id or not self._client_secret:
+            self._record(stage, None, "client_credentials_required")
             raise MonimotoAuthError("client_credentials_required")
         return aiohttp.BasicAuth(self._client_id, self._client_secret)
 
@@ -106,41 +142,55 @@ class MonimotoApiClient:
         return {"Authorization": f"Bearer {self._token.access_token}",
                 "Accept": "application/json", "Accept-Language": "en"}
 
-    async def _request(self, method, path, *, auth_request=False, **kwargs):
+    async def _request(self, method, path, *, stage, auth_request=False, **kwargs):
+        if time.monotonic() < self._cooldown_until:
+            self._record(stage, None, "cooldown")
+            raise MonimotoRateLimitError("rate_limited")
+        self._request_count += 1
+        status = None
         try:
             request = getattr(self._session, method)
             async with request(self._api_host + path, ssl=True, allow_redirects=False,
                                timeout=aiohttp.ClientTimeout(total=30), **kwargs) as resp:
                 status = resp.status
+                self._record(stage, status, "response")
                 if status == 417:
+                    self._record(stage, status, "client_rejected")
                     raise MonimotoAuthError("client_rejected")
                 if status == 401:
+                    self._record(stage, status, "unauthorized")
                     raise MonimotoAuthError("unauthorized")
                 if status == 403:
+                    self._record(stage, status, "forbidden")
                     raise MonimotoAuthError("forbidden")
                 if status == 429:
-                    raise MonimotoApiError("rate_limited")
+                    self._cooldown_until = time.monotonic() + self._retry_delay(resp.headers.get("Retry-After"))
+                    self._record(stage, status, "rate_limited")
+                    raise MonimotoRateLimitError("rate_limited")
                 if not 200 <= status < 300:
-                    if auth_request:
+                    self._record(stage, status, "http_error")
+                    # An outage is not an authentication failure.
+                    if auth_request and status in (400, 422):
                         raise MonimotoAuthError(f"http_{status}")
                     raise MonimotoApiError(f"http_{status}")
-                if status == 204:
-                    return {}
-                return await resp.json(content_type=None)
+                data = {} if status == 204 else await resp.json(content_type=None)
+                self._record(stage, status, "ok")
+                return data
         except (aiohttp.ClientError, TimeoutError, ValueError):
+            self._record(stage, status, "request_failed")
             raise MonimotoApiError("request_failed") from None
 
     async def async_request_email_login(self):
-        data = await self._request("post", ENDPOINT_AUTH_LOGIN, auth_request=True,
-            auth=self._basic_auth(), json={"email": self._email, "firebase_user_id": None,
+        data = await self._request("post", ENDPOINT_AUTH_LOGIN, stage="login", auth_request=True,
+            auth=self._basic_auth("login"), json={"email": self._email, "firebase_user_id": None,
                                           "language": "en", "phone": None})
         if not isinstance(data, dict) or not data.get("uid") or not data.get("email_challenge"):
             raise MonimotoAuthError("invalid_challenge")
         return LoginChallenge(data["uid"], data["email_challenge"], data.get("sms_challenge"))
 
     async def async_confirm_email_code(self, *, uid, email_challenge, email_code):
-        data = await self._request("post", ENDPOINT_AUTH_CONFIRM, auth_request=True,
-            auth=self._basic_auth(), json={"uid": uid, "email_challenge": email_challenge,
+        data = await self._request("post", ENDPOINT_AUTH_CONFIRM, stage="confirm", auth_request=True,
+            auth=self._basic_auth("confirm"), json={"uid": uid, "email_challenge": email_challenge,
               "email_code": email_code, "sms_challenge": None, "sms_code": None})
         return self._save_token(TokenData.from_confirm_response(data))
 
@@ -149,10 +199,11 @@ class MonimotoApiClient:
             if observed is not None and self._token is not observed:
                 return self._token
             if not self._token or not self._token.refresh_token:
+                self._record("refresh", None, "no_refresh_token")
                 raise MonimotoAuthError("no_refresh_token")
             previous = self._token.refresh_token
-            data = await self._request("post", ENDPOINT_AUTH_TOKENS, auth_request=True,
-                auth=self._basic_auth(), json={"refresh_token": previous})
+            data = await self._request("post", ENDPOINT_AUTH_TOKENS, stage="refresh", auth_request=True,
+                auth=self._basic_auth("refresh"), json={"refresh_token": previous})
             token = TokenData.from_refresh_response(data)
             if not token.refresh_token:
                 token.refresh_token = previous
@@ -161,38 +212,56 @@ class MonimotoApiClient:
     async def _ensure_token(self):
         token = self._token
         if not token:
+            self._record("authentication", None, "not_authenticated")
             raise MonimotoAuthError("not_authenticated")
         if token.expires_at <= datetime.now(UTC):
             await self.async_refresh_token(token)
 
-    async def _get_json(self, path, *, params=None):
+    async def _get_json(self, path, *, stage, params=None):
         await self._ensure_token()
         observed = self._token
         try:
-            return await self._request("get", path, headers=self._bearer_headers(), params=params)
+            return await self._request("get", path, stage=stage, headers=self._bearer_headers(), params=params)
         except MonimotoAuthError as err:
             if str(err) != "unauthorized":
                 raise
         await self.async_refresh_token(observed)
-        return await self._request("get", path, headers=self._bearer_headers(), params=params)
+        return await self._request("get", path, stage=stage, headers=self._bearer_headers(), params=params)
 
     async def _post_json(self, path, payload):
         if not self._allow_commands:
             raise MonimotoApiError("commands_disabled")
         await self._ensure_token()
         # Never replay a physical command after an ambiguous failure.
-        return await self._request("post", path, headers=self._bearer_headers(), json=payload)
+        return await self._request("post", path, stage="command", headers=self._bearer_headers(), json=payload)
 
     async def async_get_devices(self) -> list[MonimotoDevice]:
-        data = await self._get_json(ENDPOINT_DEVICES)
-        return [MonimotoDevice.from_api(item) for item in data]
+        data = await self._get_json(ENDPOINT_DEVICES, stage="devices")
+        if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+            self._record("devices", self._last_request["http_status"], "invalid_payload")
+            raise MonimotoApiError("invalid_payload")
+        try:
+            devices = [MonimotoDevice.from_api(item) for item in data]
+            if any(not item.blename for item in devices) or len({d.device_id for d in devices}) != len(devices):
+                raise ValueError
+            return devices
+        except (ValueError, TypeError, AttributeError, IndexError):
+            self._record("devices", self._last_request["http_status"], "invalid_payload")
+            raise MonimotoApiError("invalid_payload") from None
 
     async def async_get_reports(self, blename: str, *, from_unix: int) -> list[MonimotoReport]:
         data = await self._get_json(
             ENDPOINT_REPORTS_TMPL.format(blename=quote(blename, safe="")),
-            params={"from": from_unix},
+            stage="reports", params={"from": from_unix},
         )
-        return [MonimotoReport.from_api(item) for item in data]
+        if not isinstance(data, list) or any(not isinstance(item, dict) for item in data):
+            self._record("reports", self._last_request["http_status"], "invalid_payload")
+            raise MonimotoApiError("invalid_payload")
+        try:
+            return [MonimotoReport.from_api(item) for item in data]
+        except (ValueError, TypeError, AttributeError, IndexError):
+            self._record("reports", self._last_request["http_status"], "invalid_payload")
+            raise MonimotoApiError("invalid_payload") from None
 
     async def async_set_tracking(self, blename: str, enabled: bool) -> dict[str, Any]:
         return await self._post_json(

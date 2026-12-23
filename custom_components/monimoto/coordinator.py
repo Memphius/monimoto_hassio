@@ -51,8 +51,8 @@ class MonimotoCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 device.last_report = newest_report([cached, device.last_report, *reports])
                 enriched[device.device_id] = device
             return enriched
-        except MonimotoAuthError:
-            raise ConfigEntryAuthFailed("Monimoto authorization required") from None
+        except MonimotoAuthError as err:
+            raise ConfigEntryAuthFailed(f"Monimoto authorization required: {err}") from None
         except MonimotoApiError as err:
             raise UpdateFailed(str(err)) from None
         except Exception:

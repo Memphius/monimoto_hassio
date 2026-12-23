@@ -17,12 +17,27 @@
         "data": {
           "email_code": "Email code"
         }
+      },
+      "reauth_confirm": {
+        "title": "Reauthorize",
+        "description": "Use only Monimoto-issued client credentials for this existing account.",
+        "data": {
+          "client_id": "API client ID",
+          "client_secret": "API client secret"
+        }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect",
       "authorize_failed": "Authorization failed",
-      "client_rejected": "Monimoto rejected this client (HTTP 417). Contact Monimoto."
+      "client_rejected": "Monimoto rejected this client (HTTP 417). Contact Monimoto.",
+      "rate_limited": "Monimoto is rate limiting requests. Wait at least 15 minutes before trying again.",
+      "invalid_auth": "API client authentication was rejected. Use only credentials issued by Monimoto.",
+      "forbidden": "Monimoto denied access (HTTP 403). Contact Monimoto."
+    },
+    "abort": {
+      "reauth_successful": "Reauthentication successful",
+      "already_configured": "Account already configured"
     }
   },
   "options": {
