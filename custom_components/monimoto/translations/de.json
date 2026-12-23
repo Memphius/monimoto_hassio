@@ -1,0 +1,162 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monimoto",
+        "description": "Verwenden Sie nur von Monimoto ausgestellte API-Client-Zugangsdaten. Neue Anmeldungen sind nicht verifiziert.",
+        "data": {
+          "email": "E-Mail-Adresse",
+          "poll_interval": "Abrufintervall (Sekunden)",
+          "client_id": "API-Client-ID",
+          "client_secret": "API-Client-Geheimnis"
+        }
+      },
+      "authorize": {
+        "title": "E-Mail-Code bestätigen",
+        "description": "Geben Sie den an {email} gesendeten Code ein.",
+        "data": {
+          "email_code": "E-Mail-Code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut autorisieren",
+        "description": "Verwenden Sie für dieses bestehende Konto nur Client-Zugangsdaten von Monimoto.",
+        "data": {
+          "client_id": "API-Client-ID",
+          "client_secret": "API-Client-Geheimnis"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung fehlgeschlagen",
+      "authorize_failed": "Autorisierung fehlgeschlagen",
+      "client_rejected": "Monimoto hat diesen Client abgelehnt (HTTP 417). Kontaktieren Sie Monimoto.",
+      "rate_limited": "Monimoto begrenzt Anfragen. Warten Sie mindestens 15 Minuten, bevor Sie es erneut versuchen.",
+      "invalid_auth": "API-Client-Authentifizierung abgelehnt. Verwenden Sie nur Zugangsdaten von Monimoto.",
+      "forbidden": "Monimoto hat den Zugriff verweigert (HTTP 403). Kontaktieren Sie Monimoto."
+    },
+    "abort": {
+      "reauth_successful": "Erneute Authentifizierung erfolgreich",
+      "already_configured": "Konto bereits eingerichtet"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Monimoto-Optionen",
+        "data": {
+          "poll_interval": "Abrufintervall (Sekunden)",
+          "allow_commands": "Tracker-Befehle erlauben (nicht empfohlen)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery_percentage": {
+        "name": "Batteriestand"
+      },
+      "key_battery": {
+        "name": "Schlüsselbatterie"
+      },
+      "temperature": {
+        "name": "Tracker-Temperatur"
+      },
+      "sim_status": {
+        "name": "SIM-Status"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "device_status": {
+        "name": "Gerätestatus"
+      },
+      "last_message": {
+        "name": "Letzte Meldung"
+      },
+      "last_report_time": {
+        "name": "Letzter Tracker-Bericht"
+      },
+      "last_known_location_updated_at": {
+        "name": "Letzter bekannter Standort aktualisiert"
+      },
+      "regular_ping_interval_min": {
+        "name": "Reguläres Meldeintervall"
+      },
+      "last_cloud_poll": {
+        "name": "Letzter erfolgreicher Cloud-Abruf"
+      },
+      "gps_fix_time": {
+        "name": "Letzte GPS-Ortung"
+      },
+      "modem_firmware": {
+        "name": "Modem-Firmware"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "gsm_level": {
+        "name": "GSM-Signalstärke"
+      },
+      "last_latitude": {
+        "name": "Letzter Breitengrad"
+      },
+      "last_longitude": {
+        "name": "Letzter Längengrad"
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Batterie schwach"
+      },
+      "battery_faulty": {
+        "name": "Batteriefehler"
+      },
+      "battery_charging": {
+        "name": "Batterie lädt"
+      },
+      "sim_deactivated": {
+        "name": "SIM deaktiviert"
+      },
+      "tracking_enabled": {
+        "name": "Tracking aktiviert"
+      }
+    },
+    "button": {
+      "refresh_now": {
+        "name": "Jetzt aktualisieren"
+      },
+      "start_tracking": {
+        "name": "Tracking starten"
+      },
+      "stop_tracking": {
+        "name": "Tracking stoppen"
+      },
+      "trigger_alarm": {
+        "name": "Alarm auslösen"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Standort"
+      }
+    },
+    "number": {
+      "snooze_duration": {
+        "name": "Schlummerdauer (nur lokal)"
+      }
+    },
+    "select": {
+      "tracking_mode": {
+        "name": "Tracking-Modus",
+        "state": {
+          "off": "Aus",
+          "on": "Ein"
+        }
+      }
+    }
+  }
+}

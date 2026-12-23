@@ -5,7 +5,7 @@
 
 Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-> **Development branch / 0.1.6 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
+> **Development branch / 0.1.7 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
 ## How it works
 
@@ -21,6 +21,10 @@ The integration polls JSON cloud endpoints, not website HTML. It reads devices a
 - Refresh button. Tracker commands (tracking, snooze, alarm) are disabled by default and untested in this candidate. The existing snooze-duration number is a local helper only, not a command.
 
 Missing values are unknown, not false. Location is last-known and may be stale. GPS coordinates and their timestamp come from the same observation; recent status messages do not refresh that timestamp. WiFi/cellular location messages are not evidence of GPS coordinates. A previous valid GPS fix can be preserved in memory between successful polls; after restart it depends on data returned by the API. Do not rely on Home Assistant as a substitute for the official theft alert or app.
+
+## Languages
+
+Configuration, options and entity labels are available in English, Dutch, German, French and Spanish. API-provided messages and device status values are kept unchanged; action descriptions, examples and documentation use English. Existing entity IDs and unique ID formulas are retained. The localized UI has not yet been tested in a live Home Assistant instance.
 
 ## Installation (once a supported release is validated)
 
@@ -44,6 +48,10 @@ See [research findings and sources](docs/api-research.md). A trade publication r
 ## Upgrade safety and token renewal
 
 See [token compatibility and test policy](docs/token-compatibility.md). A working 0.1.3 should remain installed until an authorized refresh mechanism and an isolated HA runtime upgrade are validated. The candidate reads the existing token schema without rewriting the entry during successful setup, keeps existing entity keys, and saves a validated renewed token before subsequent reads. A network failure or rejected response leaves the local token unchanged; this does not prove that the server did not revoke it. Do not copy a production refresh token to another client. No live renewal or migration test has been performed.
+
+## Optional notification-only alternative
+
+On Android, the official Home Assistant Companion app can expose notifications from an explicitly allow-listed application. This may provide supplemental events without a direct Monimoto API client. It cannot replace tracker polling, guarantee delivery or supply missing telemetry; it is not an iOS equivalent. See [research notes](docs/api-research.md#additional-research-017). No notification listener is installed or enabled by this integration.
 
 ## Examples
 

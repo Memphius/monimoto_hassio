@@ -35,7 +35,7 @@ class MonimotoButton(MonimotoEntity, ButtonEntity):
 BUTTONS: tuple[MonimotoButtonDescription, ...] = (
     MonimotoButtonDescription(
         key="refresh_now",
-        name="Refresh now",
+        translation_key="refresh_now",
         icon="mdi:refresh",
         entity_category=EntityCategory.DIAGNOSTIC,
         press_fn=lambda client, blename: client.async_noop(),
@@ -43,21 +43,21 @@ BUTTONS: tuple[MonimotoButtonDescription, ...] = (
     MonimotoButtonDescription(
         key="start_tracking",
         entity_registry_enabled_default=False,
-        name="Start tracking",
+        translation_key="start_tracking",
         icon="mdi:crosshairs-gps",
         press_fn=lambda client, blename: client.async_set_tracking(blename, True),
     ),
     MonimotoButtonDescription(
         key="stop_tracking",
         entity_registry_enabled_default=False,
-        name="Stop tracking",
+        translation_key="stop_tracking",
         icon="mdi:crosshairs-off",
         press_fn=lambda client, blename: client.async_set_tracking(blename, False),
     ),
     MonimotoButtonDescription(
         key="trigger_alarm",
         entity_registry_enabled_default=False,
-        name="Trigger alarm",
+        translation_key="trigger_alarm",
         icon="mdi:alarm-light",
         press_fn=lambda client, blename: client.async_trigger_alarm(blename, True),
     ),

@@ -50,5 +50,113 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "battery_percentage": {
+        "name": "Batterijpercentage"
+      },
+      "key_battery": {
+        "name": "Sleutelbatterij"
+      },
+      "temperature": {
+        "name": "Trackertemperatuur"
+      },
+      "sim_status": {
+        "name": "SIM-status"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "device_status": {
+        "name": "Apparaatstatus"
+      },
+      "last_message": {
+        "name": "Laatste bericht"
+      },
+      "last_report_time": {
+        "name": "Laatste trackerrapport"
+      },
+      "last_known_location_updated_at": {
+        "name": "Laatst bekende locatie bijgewerkt"
+      },
+      "regular_ping_interval_min": {
+        "name": "Regulier meldinterval"
+      },
+      "last_cloud_poll": {
+        "name": "Laatste geslaagde clouduitlezing"
+      },
+      "gps_fix_time": {
+        "name": "Laatste GPS-meting"
+      },
+      "modem_firmware": {
+        "name": "Modemfirmware"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "gsm_level": {
+        "name": "GSM-signaal"
+      },
+      "last_latitude": {
+        "name": "Laatste breedtegraad"
+      },
+      "last_longitude": {
+        "name": "Laatste lengtegraad"
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Batterij bijna leeg"
+      },
+      "battery_faulty": {
+        "name": "Batterijstoring"
+      },
+      "battery_charging": {
+        "name": "Batterij wordt opgeladen"
+      },
+      "sim_deactivated": {
+        "name": "SIM gedeactiveerd"
+      },
+      "tracking_enabled": {
+        "name": "Tracking ingeschakeld"
+      }
+    },
+    "button": {
+      "refresh_now": {
+        "name": "Nu vernieuwen"
+      },
+      "start_tracking": {
+        "name": "Tracking starten"
+      },
+      "stop_tracking": {
+        "name": "Tracking stoppen"
+      },
+      "trigger_alarm": {
+        "name": "Alarm activeren"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Locatie"
+      }
+    },
+    "number": {
+      "snooze_duration": {
+        "name": "Snoozeduur (alleen lokaal)"
+      }
+    },
+    "select": {
+      "tracking_mode": {
+        "name": "Trackingmodus",
+        "state": {
+          "off": "Uit",
+          "on": "Aan"
+        }
+      }
+    }
   }
 }

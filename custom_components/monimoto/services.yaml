@@ -1,10 +1,10 @@
 refresh:
   name: Refresh
-  description: Forceer een directe update van Monimoto-data.
+  description: Request a cloud data refresh (does not wake the tracker).
 
 start_tracking:
   name: Start tracking
-  description: Zet live tracking aan.
+  description: Request tracking activation; requires explicit command opt-in.
   fields:
     blename:
       name: BLE name
@@ -14,7 +14,7 @@ start_tracking:
 
 stop_tracking:
   name: Stop tracking
-  description: Zet live tracking uit.
+  description: Request tracking deactivation; requires explicit command opt-in.
   fields:
     blename:
       name: BLE name
@@ -24,7 +24,7 @@ stop_tracking:
 
 snooze:
   name: Snooze
-  description: Zet het device in snooze voor een aantal seconden.
+  description: Request snooze; requires explicit command opt-in.
   fields:
     blename:
       name: BLE name
@@ -32,7 +32,7 @@ snooze:
       selector:
         text:
     duration_sec:
-      name: Duur in seconden
+      name: Duration in seconds
       required: true
       selector:
         number:
@@ -42,7 +42,7 @@ snooze:
 
 trigger_alarm:
   name: Trigger alarm
-  description: Forceer een alarm call naar Monimoto.
+  description: Request an alarm; requires explicit command opt-in.
   fields:
     blename:
       name: BLE name

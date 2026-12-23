@@ -50,5 +50,113 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "battery_percentage": {
+        "name": "Battery percentage"
+      },
+      "key_battery": {
+        "name": "Key battery"
+      },
+      "temperature": {
+        "name": "Tracker temperature"
+      },
+      "sim_status": {
+        "name": "SIM status"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "device_status": {
+        "name": "Device status"
+      },
+      "last_message": {
+        "name": "Last message"
+      },
+      "last_report_time": {
+        "name": "Last report time"
+      },
+      "last_known_location_updated_at": {
+        "name": "Last known location updated"
+      },
+      "regular_ping_interval_min": {
+        "name": "Regular ping interval"
+      },
+      "last_cloud_poll": {
+        "name": "Last successful cloud poll"
+      },
+      "gps_fix_time": {
+        "name": "Last GPS fix time"
+      },
+      "modem_firmware": {
+        "name": "Modem firmware"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "iccid": {
+        "name": "ICCID"
+      },
+      "gsm_level": {
+        "name": "GSM level"
+      },
+      "last_latitude": {
+        "name": "Last latitude"
+      },
+      "last_longitude": {
+        "name": "Last longitude"
+      }
+    },
+    "binary_sensor": {
+      "battery_low": {
+        "name": "Battery low"
+      },
+      "battery_faulty": {
+        "name": "Battery fault"
+      },
+      "battery_charging": {
+        "name": "Battery charging"
+      },
+      "sim_deactivated": {
+        "name": "SIM deactivated"
+      },
+      "tracking_enabled": {
+        "name": "Tracking enabled"
+      }
+    },
+    "button": {
+      "refresh_now": {
+        "name": "Refresh now"
+      },
+      "start_tracking": {
+        "name": "Start tracking"
+      },
+      "stop_tracking": {
+        "name": "Stop tracking"
+      },
+      "trigger_alarm": {
+        "name": "Trigger alarm"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Location"
+      }
+    },
+    "number": {
+      "snooze_duration": {
+        "name": "Snooze duration (local only)"
+      }
+    },
+    "select": {
+      "tracking_mode": {
+        "name": "Tracking mode",
+        "state": {
+          "off": "Off",
+          "on": "On"
+        }
+      }
+    }
   }
 }
