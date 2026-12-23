@@ -35,4 +35,4 @@ jobs:
         with:
           python-version: '3.14'
       - run: pip install pytest-homeassistant-custom-component==0.13.375
-      - run: python -m pytest runtime_tests -v
+      - run: python -m pytest runtime_tests -v --asyncio-mode=auto
