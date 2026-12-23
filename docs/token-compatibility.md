@@ -51,3 +51,22 @@ policy has not been confirmed.
 ## 0.1.8 update
 
 The runtime stops retrying a refresh grant after an ambiguous response, transport failure, or cancellation after the request begins. The guard is in-memory and cannot guarantee safety across a restart. No live token was tested. See [APK research](apk-research-0.1.8.md).
+
+## 0.1.9 update
+
+An optional boolean `refresh_pending` is written into the existing HA config
+entry before dispatching a renewal request (after credentials and cooldown
+checks). Successful renewal submits the new token and clears the marker in the
+same config-entry update. The marker is retained on ambiguous errors; a new
+client honors a stored pending marker. Explicit 400/401/403/417/422/429 responses
+clear it, under the assumption that these indicate rejection. A marker storage
+failure blocks further automatic renewal. A valid unexpired access token can
+still be used for reads. Explicit successful reauthorization clears the marker.
+
+Legacy entries without the marker load unchanged, and there is no config-entry
+schema version bump or initial write. HA schedules config-entry disk saving;
+this is not a transactional disk journal. Abrupt termination before the
+scheduled save, restoring an old backup, or a server-side rotation outside the
+client can still cause loss of a session. Do not copy production credentials for
+testing. The new isolated HA lifecycle test checks setup, registry stability,
+reload, unload, and no refresh on an unexpired synthetic legacy token.

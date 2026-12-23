@@ -22,7 +22,7 @@ from .const import (
     SERVICE_START_TRACKING,
     SERVICE_STOP_TRACKING,
     SERVICE_TRIGGER_ALARM,
-    TOKEN_STORAGE_KEY,
+    TOKEN_STORAGE_KEY, REFRESH_PENDING_KEY,
 )
 from .coordinator import MonimotoCoordinator
 
@@ -40,7 +40,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     def save_token(token):
         hass.config_entries.async_update_entry(
-            entry, data={**entry.data, TOKEN_STORAGE_KEY: token.as_storage_dict()}
+            entry, data={**entry.data, TOKEN_STORAGE_KEY: token.as_storage_dict(),
+                         REFRESH_PENDING_KEY: False}
+        )
+
+    def save_refresh_pending(pending):
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, REFRESH_PENDING_KEY: pending}
         )
 
     try:
@@ -52,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             client_secret=entry.data.get(CONF_CLIENT_SECRET),
             allow_commands=entry.options.get(CONF_ALLOW_COMMANDS, False),
             on_token=save_token,
+            on_refresh_pending=save_refresh_pending,
         )
     except MonimotoAuthError:
         raise ConfigEntryAuthFailed("Unsafe API configuration") from None
@@ -59,7 +66,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     token_data = entry.data.get(TOKEN_STORAGE_KEY)
     if token_data:
         try:
-            client.set_token(TokenData.from_storage_dict(token_data))
+            client.set_token(TokenData.from_storage_dict(token_data),
+                             refresh_pending=entry.data.get(REFRESH_PENDING_KEY, False))
         except (ValueError, KeyError, TypeError, AttributeError, MonimotoAuthError):
             raise ConfigEntryAuthFailed("Invalid stored token data") from None
 

@@ -5,7 +5,7 @@
 
 Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-> **Development branch / 0.1.8 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
+> **Development branch / 0.1.9 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
 ## How it works
 
@@ -51,7 +51,7 @@ See [static Android route inventory and version-control findings](docs/apk-resea
 
 ## Upgrade safety and token renewal
 
-See [token compatibility and test policy](docs/token-compatibility.md). A working 0.1.3 should remain installed until an authorized refresh mechanism and an isolated HA runtime upgrade are validated. The candidate reads the existing token schema without rewriting the entry during successful setup, keeps existing entity keys, and saves a validated renewed token before subsequent reads. A network failure or rejected response leaves the local token unchanged; this does not prove that the server did not revoke it. Do not copy a production refresh token to another client. No live renewal or migration test has been performed.
+See [token compatibility and test policy](docs/token-compatibility.md). A working 0.1.3 should remain installed until an authorized refresh mechanism and an isolated HA runtime upgrade are validated. The candidate reads the existing token schema without rewriting the entry during successful setup, keeps existing entity keys, and saves a validated renewed token before subsequent reads. A network failure or rejected response leaves the local token unchanged; this does not prove that the server did not revoke it. Do not copy a production refresh token to another client. No live renewal has been performed. The 0.1.9 candidate adds a config-entry pending-refresh marker and a separate isolated HA lifecycle CI test with synthetic credentials and responses. See the [release checklist](docs/release-gates-0.1.9.md).
 
 ## Optional notification-only alternative
 
@@ -65,6 +65,6 @@ On Android, the official Home Assistant Companion app can expose notifications f
 
 ## Development and release
 
-Mock API tests: `python -m unittest discover -s tests -v` (requires aiohttp). GitHub Actions also runs HACS and hassfest. A green check is not a live authentication or tracker test. Before release: obtain supported client authentication, test fresh setup, restart and refresh, check existing entity migrations, test multiple trackers and complete a 24-hour read-only soak. No live tracker commands are required for these checks.
+Mock API tests: `python -m unittest discover -s tests -v` (requires aiohttp). GitHub Actions also runs HACS, hassfest and a separate HA lifecycle smoke test. A green check is not a live authentication or tracker test. Before release: obtain supported client authentication, test fresh setup, restart and refresh, check existing entity migrations, test multiple trackers and complete a 24-hour read-only soak. No live tracker commands are required for these checks.
 
 MIT license applies to repository code to the extent owned by its contributors. See [Third-party notices](THIRD_PARTY_NOTICES.md). Monimoto branding, app assets, cloud data and services are not licensed by this repository.

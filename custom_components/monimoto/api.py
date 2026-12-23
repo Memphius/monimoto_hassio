@@ -77,7 +77,8 @@ class TokenData:
 
 class MonimotoApiClient:
     def __init__(self, session, *, email, api_host=DEFAULT_API_HOST, verify_ssl=True,
-                 client_id=None, client_secret=None, on_token=None, allow_commands=False):
+                 client_id=None, client_secret=None, on_token=None, on_refresh_pending=None,
+                 allow_commands=False):
         if api_host.rstrip("/") != DEFAULT_API_HOST or verify_ssl is not True:
             raise MonimotoAuthError("unsafe_configuration")
         self._session = session
@@ -86,6 +87,9 @@ class MonimotoApiClient:
         self._client_id = client_id
         self._client_secret = client_secret
         self._on_token = on_token
+        if on_refresh_pending is not None and on_token is None:
+            raise ValueError("refresh marker requires token storage callback")
+        self._on_refresh_pending = on_refresh_pending
         self._allow_commands = allow_commands
         self._token = None
         self._refresh_lock = asyncio.Lock()
@@ -138,15 +142,16 @@ class MonimotoApiClient:
     def token(self):
         return self._token
 
-    def set_token(self, token):
+    def set_token(self, token, *, refresh_pending=False):
         self._token = token
         self._token_needs_save = False
-        self._refresh_outcome_unknown = False
+        self._refresh_outcome_unknown = refresh_pending is not False
 
     def _save_token(self, token):
         self._token = token
         self._token_needs_save = bool(self._on_token)
         self._persist_pending_token()
+        self._refresh_outcome_unknown = False
         return token
 
     def _persist_pending_token(self):
@@ -156,6 +161,7 @@ class MonimotoApiClient:
             except Exception:
                 raise MonimotoApiError("token_storage_failed") from None
             self._token_needs_save = False
+            self._refresh_outcome_unknown = False
             if self._refresh_result == "storage_failed":
                 self._refresh_result = "ok"
                 self._last_refresh_success_at = datetime.now(UTC).isoformat()
@@ -241,26 +247,42 @@ class MonimotoApiClient:
                 self._refresh_result = "no_refresh_token"
                 raise MonimotoAuthError("no_refresh_token")
             previous = self._token.refresh_token
-            request_count_before_refresh = self._request_count
+            # Preflight before recording the pending grant. No write when the
+            # client has no authorized credentials or is already rate limited.
+            auth = self._basic_auth("refresh")
+            if time.monotonic() < self._cooldown_until:
+                self._record("refresh", None, "cooldown")
+                raise MonimotoRateLimitError("rate_limited")
+            if self._on_refresh_pending:
+                try:
+                    self._on_refresh_pending(True)
+                except Exception:
+                    self._refresh_result = "storage_failed"
+                    self._refresh_outcome_unknown = True
+                    raise MonimotoApiError("refresh_marker_storage_failed") from None
+            self._refresh_outcome_unknown = True
             try:
                 data = await self._request("post", ENDPOINT_AUTH_TOKENS, stage="refresh", auth_request=True,
-                    auth=self._basic_auth("refresh"), json={"refresh_token": previous})
+                    auth=auth, json={"refresh_token": previous})
                 token = TokenData.from_refresh_response(data)
                 if not token.refresh_token:
                     token.refresh_token = previous
             except asyncio.CancelledError:
-                if self._request_count > request_count_before_refresh:
-                    self._refresh_outcome_unknown = True
-                    self._refresh_result = "cancelled_after_request"
+                self._refresh_result = "cancelled_after_request"
                 raise
             except MonimotoApiError as err:
                 self._refresh_result = str(err)
                 status = self._last_request["http_status"]
-                if (str(err) in ("request_failed", "invalid_token_response")
-                    or (status is not None and 500 <= status < 600)):
-                    # The server may have rotated the token before the error.
-                    # Never automatically replay this grant in the same client.
-                    self._refresh_outcome_unknown = True
+                # Explicit rejection is not a successful rotation. All other
+                # outcomes (including redirects and malformed 2xx) fail closed.
+                if status in (400, 401, 403, 417, 422, 429):
+                    if self._on_refresh_pending:
+                        try:
+                            self._on_refresh_pending(False)
+                        except Exception:
+                            self._refresh_result = "storage_failed"
+                            raise MonimotoApiError("refresh_marker_storage_failed") from None
+                    self._refresh_outcome_unknown = False
                 raise
             # A rotated token must be saved before any further cloud request.
             # Keep it in memory even if local persistence fails: the old token

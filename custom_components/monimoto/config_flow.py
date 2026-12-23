@@ -20,7 +20,7 @@ from .const import (
     DEFAULT_API_HOST,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
-    TOKEN_STORAGE_KEY,
+    TOKEN_STORAGE_KEY, REFRESH_PENDING_KEY,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,6 +141,7 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else:
                 data = dict(self._user_input)
                 data[TOKEN_STORAGE_KEY] = token.as_storage_dict()
+                data[REFRESH_PENDING_KEY] = False
                 if self._reauth_entry is not None:
                     return self.async_update_reload_and_abort(self._reauth_entry, data_updates=data)
                 return self.async_create_entry(title="Monimoto", data=data)

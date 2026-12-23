@@ -15,6 +15,7 @@ ATTR_DEVICE_ID = "device_id"
 ATTR_RAW = "raw"
 
 TOKEN_STORAGE_KEY = "token"
+REFRESH_PENDING_KEY = "refresh_pending"
 
 ENDPOINT_AUTH_LOGIN = "/auth/login"
 ENDPOINT_AUTH_CONFIRM = "/auth/confirm"
