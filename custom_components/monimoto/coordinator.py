@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 import logging
 import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from .models import newest_report
+from .models import latest_gps_fix, newest_report
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import MonimotoApiClient, MonimotoApiError, MonimotoAuthError
@@ -48,8 +48,12 @@ class MonimotoCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 if cached and cached.timestamp:
                     since = max(since, int(cached.timestamp.timestamp()) - 60)
                 reports = await self.client.async_get_reports(device.blename, from_unix=since)
+                device.gps_fix = latest_gps_fix(device, reports, previous.gps_fix if previous else None)
                 device.last_report = newest_report([cached, device.last_report, *reports])
                 enriched[device.device_id] = device
+            polled_at = datetime.now(UTC)
+            for device in enriched.values():
+                device.cloud_poll_at = polled_at
             return enriched
         except MonimotoAuthError as err:
             raise ConfigEntryAuthFailed(f"Monimoto authorization required: {err}") from None

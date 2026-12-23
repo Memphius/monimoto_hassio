@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import MonimotoEntity
-from .models import MonimotoDevice, coordinates
+from .models import MonimotoDevice, coordinates, gps_fix_time
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -92,6 +92,27 @@ SENSORS: tuple[MonimotoSensorDescription, ...] = (
         icon="mdi:timer-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d: d.regular_ping_interval_min,
+    ),
+    MonimotoSensorDescription(
+        key="last_cloud_poll",
+        name="Last successful cloud poll",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.cloud_poll_at,
+    ),
+    MonimotoSensorDescription(
+        key="gps_fix_time",
+        name="Last GPS fix time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=gps_fix_time,
+    ),
+    MonimotoSensorDescription(
+        key="modem_firmware",
+        name="Modem firmware",
+        icon="mdi:chip",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.modem_fw_version,
     ),
     MonimotoSensorDescription(
         key="imei",

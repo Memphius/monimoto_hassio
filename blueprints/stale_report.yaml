@@ -1,0 +1,37 @@
+blueprint:
+  name: Monimoto stale report notification
+  description: Notify when the last known tracker report exceeds a user-selected age. Not proof of a fault, theft or offline tracker.
+  domain: automation
+  input:
+    report_sensor:
+      name: Last report timestamp sensor
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: timestamp
+    max_age_hours:
+      name: Maximum report age (hours)
+      description: Choose a threshold longer than the configured tracker check-in interval.
+      default: 36
+      selector:
+        number:
+          min: 2
+          max: 168
+          step: 1
+          unit_of_measurement: h
+          mode: box
+    notification:
+      name: Notification action
+      selector:
+        action: {}
+trigger_variables:
+  report_entity: !input report_sensor
+  maximum_hours: !input max_age_hours
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set report_ts = as_timestamp(states(report_entity), none) %}
+      {{ report_ts is not none and (as_timestamp(now()) - report_ts) > (maximum_hours | float * 3600) }}
+actions: !input notification
+mode: single

@@ -31,6 +31,13 @@ BINARY_SENSORS: tuple[MonimotoBinarySensorDescription, ...] = (
         value_fn=lambda d: d.battery_low,
     ),
     MonimotoBinarySensorDescription(
+        key="battery_faulty",
+        name="Battery fault",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.battery_faulty,
+    ),
+    MonimotoBinarySensorDescription(
         key="battery_charging",
         name="Battery charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,

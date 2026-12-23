@@ -10,7 +10,7 @@ package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components
 sys.modules["monimoto"] = package
 
 from monimoto.api import MonimotoApiClient, MonimotoApiError, MonimotoAuthError, TokenData
-from monimoto.models import MonimotoDevice, MonimotoReport, newest_report, coordinates
+from monimoto.models import MonimotoDevice, MonimotoReport, newest_report, coordinates, latest_gps_fix, gps_fix_time
 
 
 class Response:
@@ -197,6 +197,86 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(c.async_refresh_token(old), c.async_refresh_token(old))
         self.assertEqual(len(s.calls), 1)
 
+    async def test_legacy_config_load_read_no_refresh_no_write(self):
+        token = {"access_token": "fixture-access", "refresh_token": "fixture-refresh",
+                 "expires_at": (datetime.now(UTC) + timedelta(hours=2)).isoformat()}
+        saved = []
+        session = Session((200, []))
+        c = client(session, credentials=False, on_token=saved.append)
+        c.set_token(TokenData.from_storage_dict(token))
+        await c.async_get_devices()
+        self.assertEqual(c.token.as_storage_dict(), token)
+        self.assertEqual(saved, [])
+        self.assertEqual([x[0] for x in session.calls], ["get"])
+
+    async def test_expired_legacy_config_not_overwritten(self):
+        saved = []
+        s = Session()
+        c = client(s, credentials=False, expired=True, on_token=saved.append)
+        before = c.token.as_storage_dict()
+        with self.assertRaisesRegex(MonimotoAuthError, "client_credentials_required"):
+            await c.async_get_devices()
+        self.assertEqual(c.token.as_storage_dict(), before)
+        self.assertEqual(s.calls, [])
+        self.assertEqual(saved, [])
+
+    async def test_failed_refresh_leaves_stored_token_unchanged(self):
+        for status in (401, 403, 417, 429, 503):
+            with self.subTest(status=status):
+                writes = []
+                session = Session((status, {}))
+                c = client(session, expired=True, on_token=writes.append)
+                before = c.token.as_storage_dict()
+                with self.assertRaises(MonimotoApiError):
+                    await c.async_get_devices()
+                self.assertEqual(c.token.as_storage_dict(), before)
+                self.assertEqual(writes, [])
+                self.assertEqual(len(session.calls), 1)
+
+    async def test_malformed_refresh_response_leaves_token_unchanged(self):
+        writes = []
+        c = client(Session((200, {"refresh_token": "bad-fixture"})), expired=True, on_token=writes.append)
+        before = c.token.as_storage_dict()
+        with self.assertRaises(MonimotoAuthError):
+            await c.async_get_devices()
+        self.assertEqual(c.token.as_storage_dict(), before)
+        self.assertEqual(writes, [])
+
+    async def test_rotated_token_survives_restart(self):
+        import json
+        stored = {}
+        def save(token):
+            stored["token"] = json.dumps(token.as_storage_dict())
+        c = client(Session((200, {"access_token": "new", "refresh_token": "rotated", "expires_in": 600}),
+                           (200, [])), expired=True, on_token=save)
+        await c.async_get_devices()
+        self.assertEqual(c.diagnostics()["refresh_result"], "ok")
+        self.assertIsNotNone(c.diagnostics()["last_refresh_success_at"])
+        s2 = Session((200, []))
+        restarted = client(s2, credentials=False)
+        restarted.set_token(TokenData.from_storage_dict(json.loads(stored["token"])))
+        self.assertEqual(restarted.token.refresh_token, "rotated")
+        await restarted.async_get_devices()
+        self.assertEqual(len(s2.calls), 1)
+        self.assertEqual(s2.calls[0][2]["headers"]["Authorization"], "Bearer new")
+
+    async def test_failed_local_save_does_not_repeat_network_rotation(self):
+        attempts = []
+        def save(token):
+            attempts.append(token.refresh_token)
+            if len(attempts) == 1:
+                raise OSError("fixture disk failure")
+        s = Session((200, {"access_token": "new", "refresh_token": "rotated", "expires_in": 600}), (200, []))
+        c = client(s, expired=True, on_token=save)
+        with self.assertRaisesRegex(MonimotoApiError, "token_storage_failed"):
+            await c.async_get_devices()
+        self.assertEqual(len(s.calls), 1)
+        self.assertEqual(c.token.refresh_token, "rotated")
+        await c.async_get_devices()
+        self.assertEqual(attempts, ["rotated", "rotated"])
+        self.assertEqual([call[0] for call in s.calls], ["post", "get"])
+        self.assertEqual(c.diagnostics()["refresh_result"], "ok")
+
 
 class ModelTests(unittest.TestCase):
     def test_latest_timestamp(self):
@@ -220,6 +300,33 @@ class ModelTests(unittest.TestCase):
 
     def test_invalid_timestamp(self):
         self.assertIsNone(MonimotoReport.from_api({"time": "oops"}).timestamp)
+
+    def test_invalid_coordinate_pairs(self):
+        for lat, lon in ((91, 0), (0, 181), (float("nan"), 0), (True, 1), ("1", 2)):
+            d = MonimotoDevice.from_api({"blename": "fixture", "last_known_location":
+                {"location": {"gps": {"coordinates": {"latitude": lat, "longitude": lon}}}}})
+            self.assertEqual(coordinates(d), (None, None))
+
+    def test_new_status_does_not_discard_older_gps(self):
+        d = MonimotoDevice.from_api({"blename":"fixture", "reports":[
+            {"time":100,"location":{"gps":{"coordinates":{"latitude":10,"longitude":20}}}},
+            {"time":200,"message_text":"armed"}]})
+        self.assertEqual(coordinates(d),(10,20))
+        self.assertEqual(gps_fix_time(d).timestamp(),100)
+        self.assertEqual(d.last_report.timestamp.timestamp(),200)
+
+    def test_newer_non_gps_location_does_not_hide_report_gps(self):
+        d = MonimotoDevice.from_api({"blename":"fixture",
+            "last_known_location":{"updated_at":"2020-01-01T00:00:00Z"},
+            "reports":[{"time":100,"location":{"gps":{"coordinates":{"latitude":10,"longitude":20}}}}]})
+        self.assertEqual(coordinates(d),(10,20))
+        self.assertEqual(gps_fix_time(d).timestamp(),100)
+
+    def test_previous_gps_retained_not_retimestamped(self):
+        d = MonimotoDevice.from_api({"blename":"fixture","reports":[{"time":200}]})
+        old = (10, 20, datetime.fromtimestamp(100, UTC))
+        d.gps_fix = latest_gps_fix(d, previous=old)
+        self.assertEqual(d.gps_fix, old)
 
 
 if __name__ == "__main__":

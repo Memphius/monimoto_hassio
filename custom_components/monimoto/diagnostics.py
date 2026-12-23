@@ -14,4 +14,6 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "device_count": len(devices),
         "devices_with_report": sum(d.last_report is not None for d in devices),
         "devices_with_battery": sum(d.battery_percentage is not None for d in devices),
+        "devices_with_gps_fix": sum(d.gps_fix is not None for d in devices),
+        "last_successful_cloud_poll": max((d.cloud_poll_at.isoformat() for d in devices if d.cloud_poll_at), default=None),
     }

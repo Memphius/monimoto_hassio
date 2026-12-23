@@ -91,6 +91,9 @@ class MonimotoApiClient:
         self._cooldown_until = 0.0
         self._last_request = {"stage": None, "http_status": None, "result": "not_attempted"}
         self._request_count = 0
+        self._last_refresh_success_at = None
+        self._refresh_result = "not_attempted"
+        self._token_needs_save = False
 
     def diagnostics(self):
         return {
@@ -98,6 +101,9 @@ class MonimotoApiClient:
             "request_count": self._request_count,
             "cooldown_seconds_remaining": max(0, math.ceil(self._cooldown_until - time.monotonic())),
             "client_credentials_present": bool(self._client_id and self._client_secret),
+            "refresh_token_present": bool(self._token and self._token.refresh_token),
+            "last_refresh_success_at": self._last_refresh_success_at,
+            "refresh_result": self._refresh_result,
         }
 
     def _record(self, stage, status, result):
@@ -123,12 +129,24 @@ class MonimotoApiClient:
 
     def set_token(self, token):
         self._token = token
+        self._token_needs_save = False
 
     def _save_token(self, token):
         self._token = token
-        if self._on_token:
-            self._on_token(token)
+        self._token_needs_save = bool(self._on_token)
+        self._persist_pending_token()
         return token
+
+    def _persist_pending_token(self):
+        if self._token_needs_save:
+            try:
+                self._on_token(self._token)
+            except Exception:
+                raise MonimotoApiError("token_storage_failed") from None
+            self._token_needs_save = False
+            if self._refresh_result == "storage_failed":
+                self._refresh_result = "ok"
+                self._last_refresh_success_at = datetime.now(UTC).isoformat()
 
     def _basic_auth(self, stage):
         if not self._client_id or not self._client_secret:
@@ -196,20 +214,37 @@ class MonimotoApiClient:
 
     async def async_refresh_token(self, observed=None):
         async with self._refresh_lock:
+            self._persist_pending_token()
             if observed is not None and self._token is not observed:
                 return self._token
             if not self._token or not self._token.refresh_token:
                 self._record("refresh", None, "no_refresh_token")
+                self._refresh_result = "no_refresh_token"
                 raise MonimotoAuthError("no_refresh_token")
             previous = self._token.refresh_token
-            data = await self._request("post", ENDPOINT_AUTH_TOKENS, stage="refresh", auth_request=True,
-                auth=self._basic_auth("refresh"), json={"refresh_token": previous})
-            token = TokenData.from_refresh_response(data)
-            if not token.refresh_token:
-                token.refresh_token = previous
-            return self._save_token(token)
+            try:
+                data = await self._request("post", ENDPOINT_AUTH_TOKENS, stage="refresh", auth_request=True,
+                    auth=self._basic_auth("refresh"), json={"refresh_token": previous})
+                token = TokenData.from_refresh_response(data)
+                if not token.refresh_token:
+                    token.refresh_token = previous
+            except MonimotoApiError as err:
+                self._refresh_result = str(err)
+                raise
+            # A rotated token must be saved before any further cloud request.
+            # Keep it in memory even if local persistence fails: the old token
+            # may already have been invalidated by the server.
+            try:
+                self._save_token(token)
+            except Exception:
+                self._refresh_result = "storage_failed"
+                raise MonimotoApiError("token_storage_failed") from None
+            self._last_refresh_success_at = datetime.now(UTC).isoformat()
+            self._refresh_result = "ok"
+            return token
 
     async def _ensure_token(self):
+        self._persist_pending_token()
         token = self._token
         if not token:
             self._record("authentication", None, "not_authenticated")
