@@ -1,115 +1,48 @@
 # Monimoto for Home Assistant
 
-Custom Home Assistant integratie voor Monimoto trackers.
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Status
+Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-Deze integratie is een niet-officiële Home Assistant custom integration voor Monimoto.  
-De integratie logt in via de Monimoto e-mail loginflow, slaat tokens op in de config entry en haalt daarna periodiek trackerdata op uit de Monimoto cloud.
+> **Development branch / 0.1.4 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
-## Ondersteunde functies
+## How it works
 
-### Config flow
-- inloggen met e-mailadres
-- bevestigen met e-mailcode
-- automatische opslag van access token en refresh token
+The integration polls JSON cloud endpoints, not website HTML. It reads devices and recent reports and uses the newest timestamped report. The initial history lookback is seven days; subsequent queries use a small overlap with the last known report. Default interval: 900 seconds (minimum 900). This does **not** make a sleeping tracker send location updates. A successful cloud poll is not proof that the tracker is online, armed or reporting current position.
 
-### Data ophalen
-- devices ophalen
-- rapporten/history ophalen
-- automatische token refresh
-- periodieke polling via DataUpdateCoordinator
+## Available entities
 
-### Entiteiten
-De integratie maakt onder meer deze entiteiten aan:
+- Tracker and key battery, temperature, SIM status, firmware and device status.
+- Latest message, report timestamp, last known location timestamp, ping interval and GSM level (when provided).
+- Battery low/charging, SIM deactivated and tracking enabled.
+- Last known GPS tracker; duplicate latitude/longitude and IMEI/ICCID sensors are disabled by default for new installs.
+- Refresh button. Tracker commands (tracking, snooze, alarm) are disabled by default and untested in this candidate. The existing snooze-duration number is a local helper only, not a command.
 
-#### Sensors
-- batterijpercentage
-- key fob batterij
-- tracker temperatuur
-- SIM status
-- firmware
-- device status
-- laatste bericht
-- laatste rapporttijd
-- laatste bekende locatie update
-- regular ping interval
-- IMEI
-- ICCID
-- GSM level
-- latitude
-- longitude
+Missing values are unknown, not false. Location is last-known and may be stale. Do not rely on Home Assistant as a substitute for the official theft alert or app.
 
-#### Binary sensors
-- batterij laag
-- batterij laden
-- SIM gedeactiveerd
-- tracking actief
+## Installation (once a supported release is validated)
 
-#### Device tracker
-- GPS-locatie op basis van de laatste bekende report/location
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Memphius&repository=monimoto_hassio&category=integration)
 
-#### Buttons
-- refresh now
-- start tracking
-- stop tracking
-- trigger alarm
+1. Open HACS and add this repository as a custom Integration.
+2. Install a validated release and restart Home Assistant.
+3. Settings → Devices & services → Add integration → Monimoto.
+4. Only use API client credentials explicitly issued by Monimoto for your use. If no such credentials are available, stop; do not extract credentials from the official app. The legacy Basic-auth protocol is retained only as an unverified compatibility path.
 
-#### Number
-- snooze duration
+Manual installation: copy `custom_components/monimoto` into your HA configuration directory's `custom_components/` folder, restart and add the integration. Back up before upgrading. Minimum HA version needs runtime validation; do not treat the current HACS metadata as a verified compatibility guarantee.
 
-#### Select
-- tracking mode
+## Diagnostics and privacy
 
-### Services
-Deze domeinservices zijn beschikbaar:
+Open Settings → Devices & services → Monimoto → three-dot menu → Download diagnostics. The candidate exports counts, poll interval and status only. Do not upload raw cloud payloads, coordinates, serials, email, tokens or logs containing credentials. Existing registry entries, prior recorder history and backups are not erased by an upgrade. Existing enabled private sensors should be disabled manually if not needed; consider Recorder exclusions for location entities. Home Assistant stores config-entry credentials locally; protect backups.
 
-- `monimoto.refresh`
-- `monimoto.start_tracking`
-- `monimoto.stop_tracking`
-- `monimoto.snooze`
-- `monimoto.trigger_alarm`
+## Examples
 
-## Installatie
+- [Low tracker battery notification blueprint](blueprints/battery_low.yaml) (select your own sensor and notification action).
+- [Native dashboard example](examples/dashboard.yaml) (replace example entity IDs with your own).
 
-### Handmatig
-Kopieer de map `custom_components/monimoto` naar:
+## Development and release
 
-`/config/custom_components/monimoto`
+Mock API tests: `python -m unittest discover -s tests -v` (requires aiohttp). GitHub Actions also runs HACS and hassfest. A green check is not a live authentication or tracker test. Before release: obtain supported client authentication, test fresh setup, restart and refresh, check existing entity migrations, test multiple trackers and complete a 24-hour read-only soak. No live tracker commands are required for these checks.
 
-Herstart daarna Home Assistant.
-
-### Via HACS
-Voeg deze repository toe als custom repository in HACS en installeer daarna de integratie.
-
-Repository:
-
-`https://github.com/Memphius/monimoto_hassio`
-
-## Configuratie
-
-Ga in Home Assistant naar:
-
-**Instellingen → Apparaten en diensten → Integratie toevoegen**
-
-Zoek op:
-
-**Monimoto**
-
-Daarna:
-1. vul je Monimoto e-mailadres in
-2. ontvang de code per e-mail
-3. voer de code in
-4. klaar
-
-## Opties
-
-Na toevoegen kun je via de integratie-opties het poll-interval aanpassen.
-
-## Voorbeeld service-calls
-
-### Tracking starten
-```yaml
-service: monimoto.start_tracking
-data:
-  blename: mm.E3CE8EB834B2
+MIT license applies to repository code to the extent owned by its contributors. See [Third-party notices](THIRD_PARTY_NOTICES.md). Monimoto branding, app assets, cloud data and services are not licensed by this repository.

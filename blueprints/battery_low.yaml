@@ -1,0 +1,23 @@
+blueprint:
+  name: Monimoto low battery notification
+  description: Notify on a newly reported low battery. This does not replace Monimoto alerts.
+  domain: automation
+  input:
+    battery_sensor:
+      name: Low battery sensor
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class: battery
+    notification:
+      name: Notification action
+      selector:
+        action: {}
+triggers:
+  - trigger: state
+    entity_id: !input battery_sensor
+    from: "off"
+    to: "on"
+actions: !input notification
+mode: single

@@ -25,11 +25,13 @@ ENDPOINT_TRACK_TMPL = "/device/{blename}/track"
 ENDPOINT_SNOOZE_TMPL = "/device/{blename}/snooze"
 ENDPOINT_ALARM_TMPL = "/device/{blename}/alarm"
 
-BASIC_AUTH_USER = "app-basic-auth-octopus-prod"
-BASIC_AUTH_PASS = "cBksj9Ipw2Bxn399284hd"
 
 SERVICE_REFRESH = "refresh"
 SERVICE_START_TRACKING = "start_tracking"
 SERVICE_STOP_TRACKING = "stop_tracking"
 SERVICE_SNOOZE = "snooze"
 SERVICE_TRIGGER_ALARM = "trigger_alarm"
+
+CONF_CLIENT_ID = "client_id"
+CONF_CLIENT_SECRET = "client_secret"
+CONF_ALLOW_COMMANDS = "allow_commands"

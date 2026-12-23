@@ -6,10 +6,12 @@ import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from .models import newest_report
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import MonimotoApiClient, MonimotoApiError, MonimotoAuthError
-from .const import CONF_POLL_INTERVAL, DOMAIN
+from .const import CONF_POLL_INTERVAL, DOMAIN, DEFAULT_POLL_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,10 +28,10 @@ class MonimotoCoordinator(DataUpdateCoordinator[dict[str, object]]):
             _LOGGER,
             name=DOMAIN,
             update_interval=timedelta(
-                seconds=entry.options.get(
+                seconds=max(900, entry.options.get(
                     CONF_POLL_INTERVAL,
-                    entry.data[CONF_POLL_INTERVAL],
-                )
+                    entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL),
+                ))
             ),
         )
         self.entry = entry
@@ -38,30 +40,20 @@ class MonimotoCoordinator(DataUpdateCoordinator[dict[str, object]]):
     async def _async_update_data(self) -> dict[str, object]:
         try:
             devices = await self.client.async_get_devices()
-        except MonimotoAuthError as err:
-            raise UpdateFailed(f"Authentication failed: {err}") from err
+            enriched = {}
+            for device in devices:
+                previous = (self.data or {}).get(device.device_id)
+                cached = previous.last_report if previous else None
+                since = int(time.time()) - 7 * 86400
+                if cached and cached.timestamp:
+                    since = max(since, int(cached.timestamp.timestamp()) - 60)
+                reports = await self.client.async_get_reports(device.blename, from_unix=since)
+                device.last_report = newest_report([cached, device.last_report, *reports])
+                enriched[device.device_id] = device
+            return enriched
+        except MonimotoAuthError:
+            raise ConfigEntryAuthFailed("Monimoto authorization required") from None
         except MonimotoApiError as err:
-            raise UpdateFailed(str(err)) from err
-        except Exception as err:
-            raise UpdateFailed(f"Unexpected error: {err}") from err
-
-        enriched: dict[str, object] = {}
-        from_unix = int(time.time()) - 7 * 24 * 3600
-
-        for device in devices:
-            try:
-                reports = await self.client.async_get_reports(
-                    device.blename,
-                    from_unix=from_unix,
-                )
-            except MonimotoApiError:
-                reports = []
-            except Exception:
-                reports = []
-
-            if reports:
-                device.last_report = reports[0]
-
-            enriched[device.device_id] = device
-
-        return enriched
+            raise UpdateFailed(str(err)) from None
+        except Exception:
+            raise UpdateFailed("Unexpected Monimoto response") from None

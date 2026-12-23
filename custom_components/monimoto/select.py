@@ -11,6 +11,7 @@ from .entity import MonimotoEntity
 
 class MonimotoTrackingSelect(MonimotoEntity, SelectEntity):
     _attr_name = "Tracking mode"
+    _attr_entity_registry_enabled_default = False
     _attr_icon = "mdi:map-marker-path"
     _attr_options = ["off", "on"]
     _attr_entity_category = EntityCategory.CONFIG
@@ -21,7 +22,9 @@ class MonimotoTrackingSelect(MonimotoEntity, SelectEntity):
         self._attr_suggested_object_id = f"{self.device_slug}_tracking_mode"
 
     @property
-    def current_option(self) -> str:
+    def current_option(self) -> str | None:
+        if self.device.tracking is None:
+            return None
         return "on" if self.device.tracking else "off"
 
     async def async_select_option(self, option: str) -> None:

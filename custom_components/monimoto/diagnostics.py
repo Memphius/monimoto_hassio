@@ -1,46 +1,16 @@
-from __future__ import annotations
-
-from typing import Any
-
-from homeassistant.components.diagnostics import async_redact_data
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-
-from .const import TOKEN_STORAGE_KEY
-
-TO_REDACT = {
-    "access_token",
-    "refresh_token",
-    "bt_aes_key",
-    "imei",
-    "iccid",
-    "uid",
-    "phone",
-    "email",
-    "firebase_user_id",
-    "phone_number",
-}
+"""Privacy-minimizing diagnostics; never export raw server payloads."""
+from .const import CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL, TOKEN_STORAGE_KEY
 
 
-async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry
-) -> dict[str, Any]:
-    runtime = entry.runtime_data
-
-    data = {
-        "entry": dict(entry.data),
-        "options": dict(entry.options),
-        "coordinator_data": {},
+async def async_get_config_entry_diagnostics(hass, entry):
+    coordinator = entry.runtime_data.coordinator
+    devices = list((coordinator.data or {}).values())
+    return {
+        "poll_interval": entry.options.get(CONF_POLL_INTERVAL,
+            entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)),
+        "token_present": bool(entry.data.get(TOKEN_STORAGE_KEY)),
+        "last_update_success": coordinator.last_update_success,
+        "device_count": len(devices),
+        "devices_with_report": sum(d.last_report is not None for d in devices),
+        "devices_with_battery": sum(d.battery_percentage is not None for d in devices),
     }
-
-    if TOKEN_STORAGE_KEY in data["entry"]:
-        data["entry"][TOKEN_STORAGE_KEY] = {
-            "present": True,
-            "expires_at": data["entry"][TOKEN_STORAGE_KEY].get("expires_at"),
-        }
-
-    coordinator_data = runtime.coordinator.data
-    for device_id, device in coordinator_data.items():
-        data["coordinator_data"][device_id] = device.raw
-
-    return async_redact_data(data, TO_REDACT)
