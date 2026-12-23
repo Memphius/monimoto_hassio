@@ -337,6 +337,77 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
             await c.async_get_devices()
         self.assertFalse(c.diagnostics()["refresh_outcome_unknown"])
 
+    async def test_persist_pending_before_request_and_restart_no_replay(self):
+        stored = {"pending": False}
+        def mark(pending):
+            stored["pending"] = pending
+        def save(token):
+            stored.update(token=token.as_storage_dict(), pending=False)
+        s = Session((503, {}))
+        c = client(s, expired=True, on_token=save, on_refresh_pending=mark)
+        stored["token"] = c.token.as_storage_dict()
+        original = s.request
+        def request(*args, **kwargs):
+            self.assertTrue(stored["pending"])
+            return original(*args, **kwargs)
+        s.request = request
+        with self.assertRaises(MonimotoApiError):
+            await c.async_get_devices()
+        self.assertTrue(stored["pending"])
+        restarted = client(Session(), on_token=save, on_refresh_pending=mark)
+        restarted.set_token(TokenData.from_storage_dict(stored["token"]),
+                            refresh_pending=stored["pending"])
+        with self.assertRaisesRegex(MonimotoApiError, "previous_refresh_outcome_unknown"):
+            await restarted.async_get_devices()
+        self.assertEqual(restarted.diagnostics()["request_count"], 0)
+
+    async def test_successful_rotation_clears_marker_with_token(self):
+        writes = []
+        def save(token):
+            writes.append(("token_and_clear", token.refresh_token))
+        c = client(Session((200, {"access_token": "new", "refresh_token": "rotated"}),
+                           (200, [])), expired=True, on_token=save,
+                   on_refresh_pending=lambda pending: writes.append(("marker", pending)))
+        await c.async_get_devices()
+        self.assertEqual(writes, [("marker", True), ("token_and_clear", "rotated")])
+        self.assertFalse(c.diagnostics()["refresh_outcome_unknown"])
+
+    async def test_marker_write_failure_prevents_network(self):
+        def mark(pending):
+            raise OSError("fixture")
+        s = Session()
+        c = client(s, expired=True, on_token=lambda t: None, on_refresh_pending=mark)
+        with self.assertRaisesRegex(MonimotoApiError, "refresh_marker_storage_failed"):
+            await c.async_get_devices()
+        self.assertEqual(s.calls, [])
+        self.assertTrue(c.diagnostics()["refresh_outcome_unknown"])
+
+    async def test_rejected_refresh_clears_marker(self):
+        for status in (400, 401, 403, 417, 422, 429):
+            marks = []
+            c = client(Session((status, {})), expired=True, on_token=lambda t: None,
+                       on_refresh_pending=marks.append)
+            with self.assertRaises(MonimotoApiError):
+                await c.async_get_devices()
+            self.assertEqual(marks, [True, False])
+            self.assertFalse(c.diagnostics()["refresh_outcome_unknown"])
+
+    async def test_no_marker_for_missing_credentials(self):
+        marks = []
+        c = client(Session(), credentials=False, expired=True,
+                   on_token=lambda t: None, on_refresh_pending=marks.append)
+        with self.assertRaises(MonimotoAuthError):
+            await c.async_get_devices()
+        self.assertEqual(marks, [])
+
+    async def test_marker_allows_unexpired_access_token_read(self):
+        s = Session((200, []))
+        c = client(s, credentials=False)
+        c.set_token(c.token, refresh_pending=True)
+        await c.async_get_devices()
+        self.assertEqual([x[0] for x in s.calls], ["get"])
+        self.assertTrue(c.diagnostics()["refresh_outcome_unknown"])
+
 
 class RoutePolicyTests(unittest.TestCase):
     def test_existing_read_and_auth_routes(self):
