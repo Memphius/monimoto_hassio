@@ -1,0 +1,24 @@
+# Example only: replace entity IDs with your own.
+type: vertical-stack
+cards:
+  - type: heading
+    heading: Motorcycle tracker
+    icon: mdi:motorbike
+  - type: tile
+    entity: sensor.monimoto_device_status
+  - type: horizontal-stack
+    cards:
+      - type: tile
+        entity: sensor.monimoto_battery_percentage
+      - type: tile
+        entity: sensor.monimoto_key_battery
+  - type: entities
+    title: Last received data
+    entities:
+      - sensor.monimoto_last_report_time
+      - sensor.monimoto_last_known_location_updated_at
+      - sensor.monimoto_gsm_level
+      - binary_sensor.monimoto_battery_low
+  - type: map
+    entities:
+      - device_tracker.monimoto_location

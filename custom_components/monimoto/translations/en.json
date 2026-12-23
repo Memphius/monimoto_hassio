@@ -3,12 +3,12 @@
     "step": {
       "user": {
         "title": "Monimoto",
-        "description": "Enter your Monimoto email address. A login code will be sent by email.",
+        "description": "Use only API client credentials issued by Monimoto. New sign-in support is unverified.",
         "data": {
           "email": "Email address",
-          "api_host": "API host",
           "poll_interval": "Poll interval (seconds)",
-          "verify_ssl": "Verify SSL"
+          "client_id": "API client ID",
+          "client_secret": "API client secret"
         }
       },
       "authorize": {
@@ -21,7 +21,8 @@
     },
     "error": {
       "cannot_connect": "Cannot connect",
-      "authorize_failed": "Authorization failed"
+      "authorize_failed": "Authorization failed",
+      "client_rejected": "Monimoto rejected this client (HTTP 417). Contact Monimoto."
     }
   },
   "options": {
@@ -29,7 +30,8 @@
       "init": {
         "title": "Monimoto options",
         "data": {
-          "poll_interval": "Poll interval (seconds)"
+          "poll_interval": "Poll interval (seconds)",
+          "allow_commands": "Allow tracker commands (not recommended)"
         }
       }
     }

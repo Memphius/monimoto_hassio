@@ -42,18 +42,21 @@ BUTTONS: tuple[MonimotoButtonDescription, ...] = (
     ),
     MonimotoButtonDescription(
         key="start_tracking",
+        entity_registry_enabled_default=False,
         name="Start tracking",
         icon="mdi:crosshairs-gps",
         press_fn=lambda client, blename: client.async_set_tracking(blename, True),
     ),
     MonimotoButtonDescription(
         key="stop_tracking",
+        entity_registry_enabled_default=False,
         name="Stop tracking",
         icon="mdi:crosshairs-off",
         press_fn=lambda client, blename: client.async_set_tracking(blename, False),
     ),
     MonimotoButtonDescription(
         key="trigger_alarm",
+        entity_registry_enabled_default=False,
         name="Trigger alarm",
         icon="mdi:alarm-light",
         press_fn=lambda client, blename: client.async_trigger_alarm(blename, True),

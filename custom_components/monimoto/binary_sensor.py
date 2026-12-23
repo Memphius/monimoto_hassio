@@ -48,7 +48,7 @@ BINARY_SENSORS: tuple[MonimotoBinarySensorDescription, ...] = (
         key="tracking_enabled",
         name="Tracking enabled",
         icon="mdi:crosshairs-gps",
-        value_fn=lambda d: bool(d.tracking),
+        value_fn=lambda d: None if d.tracking is None else bool(d.tracking),
     ),
 )
 

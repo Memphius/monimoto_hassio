@@ -3,12 +3,12 @@
     "step": {
       "user": {
         "title": "Monimoto",
-        "description": "Voer je Monimoto e-mailadres in. Daarna ontvang je een code per e-mail.",
+        "description": "Gebruik uitsluitend door Monimoto verstrekte API-clientgegevens. Ondersteuning van nieuwe aanmeldingen is niet bevestigd.",
         "data": {
           "email": "E-mailadres",
-          "api_host": "API host",
           "poll_interval": "Poll-interval (seconden)",
-          "verify_ssl": "SSL verifiëren"
+          "client_id": "API-client-ID",
+          "client_secret": "API-clientgeheim"
         }
       },
       "authorize": {
@@ -21,7 +21,8 @@
     },
     "error": {
       "cannot_connect": "Kan geen verbinding maken",
-      "authorize_failed": "Autorisatie mislukt"
+      "authorize_failed": "Autorisatie mislukt",
+      "client_rejected": "Monimoto weigert deze client (HTTP 417). Neem contact op met Monimoto."
     }
   },
   "options": {
@@ -29,7 +30,8 @@
       "init": {
         "title": "Monimoto opties",
         "data": {
-          "poll_interval": "Poll-interval (seconden)"
+          "poll_interval": "Poll-interval (seconden)",
+          "allow_commands": "Trackeropdrachten toestaan (niet aanbevolen)"
         }
       }
     }

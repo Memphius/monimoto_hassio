@@ -4,7 +4,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
-from .const import ATTR_DEVICE_ID, ATTR_RAW, DOMAIN
+from .const import DOMAIN
 
 
 class MonimotoEntity(CoordinatorEntity):
@@ -33,21 +33,13 @@ class MonimotoEntity(CoordinatorEntity):
             manufacturer="Monimoto",
             name=self.device_name,
             model="Monimoto Tracker",
-            serial_number=self.device.imei or self.device.iccid or self._device_id,
             sw_version=self.device.fw_version,
         )
 
     @property
     def available(self) -> bool:
-        return self._device_id in self.coordinator.data and self.coordinator.last_update_success
+        return self._device_id in (self.coordinator.data or {}) and self.coordinator.last_update_success
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {
-            ATTR_DEVICE_ID: self._device_id,
-            ATTR_RAW: self.device.raw,
-            "blename": self.device.blename,
-            "uid": self.device.uid,
-            "imei": self.device.imei,
-            "iccid": self.device.iccid,
-        }
+        return {}

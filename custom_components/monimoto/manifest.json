@@ -1,13 +1,17 @@
 {
   "domain": "monimoto",
   "name": "Monimoto",
-  "codeowners": ["@Memphius"],
+  "codeowners": [
+    "@Memphius"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/Memphius/monimoto_hassio",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Memphius/monimoto_hassio/issues",
-  "loggers": ["custom_components.monimoto"],
+  "loggers": [
+    "custom_components.monimoto"
+  ],
   "requirements": [],
-  "version": "0.1.3"
+  "version": "0.1.4"
 }

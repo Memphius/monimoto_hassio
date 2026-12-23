@@ -7,10 +7,13 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import selector
 
 from .api import MonimotoApiClient, MonimotoAuthError
 from .const import (
     CONF_API_HOST,
+    CONF_CLIENT_ID,
+    CONF_CLIENT_SECRET,
     CONF_EMAIL,
     CONF_POLL_INTERVAL,
     CONF_VERIFY_SSL,
@@ -34,7 +37,7 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     def async_get_options_flow(config_entry):
         from .options_flow import MonimotoOptionsFlow
-        return MonimotoOptionsFlow(config_entry)
+        return MonimotoOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -43,6 +46,8 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             user_input = dict(user_input)
+            user_input[CONF_API_HOST] = DEFAULT_API_HOST
+            user_input[CONF_VERIFY_SSL] = True
             user_input[CONF_EMAIL] = user_input[CONF_EMAIL].strip().lower()
             self._user_input = user_input
 
@@ -53,16 +58,17 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 async_get_clientsession(self.hass),
                 email=user_input[CONF_EMAIL],
                 api_host=user_input[CONF_API_HOST],
-                verify_ssl=user_input[CONF_VERIFY_SSL],
+                verify_ssl=True,
+                client_id=user_input[CONF_CLIENT_ID],
+                client_secret=user_input[CONF_CLIENT_SECRET],
             )
 
             try:
                 challenge = await client.async_request_email_login()
             except MonimotoAuthError as err:
-                _LOGGER.exception("Monimoto auth error during login request: %s", err)
-                errors["base"] = "cannot_connect"
+                errors["base"] = "client_rejected" if str(err) == "client_rejected" else "cannot_connect"
             except Exception as err:
-                _LOGGER.exception("Unexpected Monimoto auth error: %s", err)
+                _LOGGER.debug("Monimoto login failed")
                 errors["base"] = "cannot_connect"
             else:
                 self._uid = challenge.uid
@@ -72,9 +78,9 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_EMAIL): str,
-                vol.Required(CONF_API_HOST, default=DEFAULT_API_HOST): str,
-                vol.Required(CONF_POLL_INTERVAL, default=DEFAULT_POLL_INTERVAL): int,
-                vol.Required(CONF_VERIFY_SSL, default=True): bool,
+                vol.Required(CONF_CLIENT_ID): str,
+                vol.Required(CONF_CLIENT_SECRET): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+                vol.Required(CONF_POLL_INTERVAL, default=DEFAULT_POLL_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=900, max=86400)),
             }
         )
 
@@ -97,7 +103,9 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 async_get_clientsession(self.hass),
                 email=self._user_input[CONF_EMAIL],
                 api_host=self._user_input[CONF_API_HOST],
-                verify_ssl=self._user_input[CONF_VERIFY_SSL],
+                verify_ssl=True,
+                client_id=self._user_input[CONF_CLIENT_ID],
+                client_secret=self._user_input[CONF_CLIENT_SECRET],
             )
 
             try:
@@ -107,10 +115,9 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     email_code=int(user_input["email_code"]),
                 )
             except MonimotoAuthError as err:
-                _LOGGER.exception("Monimoto auth error during confirm: %s", err)
-                errors["base"] = "authorize_failed"
+                errors["base"] = "client_rejected" if str(err) == "client_rejected" else "authorize_failed"
             except Exception as err:
-                _LOGGER.exception("Unexpected Monimoto confirm error: %s", err)
+                _LOGGER.debug("Monimoto confirmation failed")
                 errors["base"] = "authorize_failed"
             else:
                 data = dict(self._user_input)

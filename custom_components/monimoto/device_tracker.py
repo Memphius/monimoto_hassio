@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import MonimotoEntity
+from .models import coordinates
 
 
 class MonimotoTracker(MonimotoEntity, TrackerEntity):
@@ -20,21 +21,15 @@ class MonimotoTracker(MonimotoEntity, TrackerEntity):
 
     @property
     def latitude(self):
-        if self.device.last_report and self.device.last_report.latitude is not None:
-            return self.device.last_report.latitude
-        return self.device.latitude
+        return coordinates(self.device)[0]
 
     @property
     def longitude(self):
-        if self.device.last_report and self.device.last_report.longitude is not None:
-            return self.device.last_report.longitude
-        return self.device.longitude
+        return coordinates(self.device)[1]
 
     @property
     def source_type(self):
-        if self.latitude is not None and self.longitude is not None:
-            return SourceType.GPS
-        return None
+        return SourceType.GPS
 
 
 async def async_setup_entry(

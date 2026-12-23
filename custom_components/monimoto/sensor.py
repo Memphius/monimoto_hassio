@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import MonimotoEntity
-from .models import MonimotoDevice
+from .models import MonimotoDevice, coordinates
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -95,6 +95,7 @@ SENSORS: tuple[MonimotoSensorDescription, ...] = (
     ),
     MonimotoSensorDescription(
         key="imei",
+        entity_registry_enabled_default=False,
         name="IMEI",
         icon="mdi:barcode",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -102,6 +103,7 @@ SENSORS: tuple[MonimotoSensorDescription, ...] = (
     ),
     MonimotoSensorDescription(
         key="iccid",
+        entity_registry_enabled_default=False,
         name="ICCID",
         icon="mdi:sim",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -116,17 +118,19 @@ SENSORS: tuple[MonimotoSensorDescription, ...] = (
     ),
     MonimotoSensorDescription(
         key="last_latitude",
+        entity_registry_enabled_default=False,
         name="Last latitude",
         icon="mdi:latitude",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d: d.last_report.latitude if d.last_report else d.latitude,
+        value_fn=lambda d: coordinates(d)[0],
     ),
     MonimotoSensorDescription(
         key="last_longitude",
+        entity_registry_enabled_default=False,
         name="Last longitude",
         icon="mdi:longitude",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda d: d.last_report.longitude if d.last_report else d.longitude,
+        value_fn=lambda d: coordinates(d)[1],
     ),
 )
 

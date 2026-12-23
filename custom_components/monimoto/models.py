@@ -8,7 +8,10 @@ from typing import Any
 def _dt_from_unix(value: int | float | None) -> datetime | None:
     if not value:
         return None
-    return datetime.fromtimestamp(value, tz=UTC)
+    try:
+        return datetime.fromtimestamp(value, tz=UTC)
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
 
 
 def _dt_from_iso(value: str | None) -> datetime | None:
@@ -19,7 +22,7 @@ def _dt_from_iso(value: str | None) -> datetime | None:
         if dt.tzinfo is None:
             return dt.replace(tzinfo=UTC)
         return dt
-    except ValueError:
+    except (ValueError, TypeError, AttributeError):
         return None
 
 
@@ -37,12 +40,10 @@ class MonimotoReport:
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> "MonimotoReport":
         coords = (
-            data.get("location", {})
-            .get("gps", {})
-            .get("coordinates", {})
+            ((data.get("location") or {}).get("gps") or {}).get("coordinates") or {}
         )
-        battery = data.get("battery", {})
-        network = data.get("network", {})
+        battery = data.get("battery") or {}
+        network = data.get("network") or {}
 
         return cls(
             timestamp=_dt_from_unix(data.get("time")),
@@ -52,7 +53,7 @@ class MonimotoReport:
             battery_percent=battery.get("level_percent"),
             battery_temperature=battery.get("temperature"),
             gsm_level=network.get("gsm_level"),
-            raw=data,
+            raw={},
         )
 
 
@@ -89,16 +90,14 @@ class MonimotoDevice:
         keys = data.get("keys") or []
         first_key = keys[0] if keys else {}
 
-        last_known = data.get("last_known_location", {})
+        last_known = data.get("last_known_location") or {}
         coords = (
-            last_known.get("location", {})
-            .get("gps", {})
-            .get("coordinates", {})
+            ((last_known.get("location") or {}).get("gps") or {}).get("coordinates") or {}
         )
 
         embedded_reports = data.get("reports") or []
         last_report = (
-            MonimotoReport.from_api(embedded_reports[0])
+            newest_report([MonimotoReport.from_api(r) for r in embedded_reports])
             if embedded_reports
             else None
         )
@@ -131,5 +130,20 @@ class MonimotoDevice:
                 last_known.get("updated_at")
             ),
             last_report=last_report,
-            raw=data,
+            raw={},
         )
+
+
+def newest_report(reports):
+    valid = [r for r in reports if r is not None and r.timestamp is not None]
+    return max(valid, key=lambda r: r.timestamp, default=None)
+
+
+def coordinates(device):
+    report = device.last_report
+    if report and report.latitude is not None and report.longitude is not None:
+        if not device.last_known_location_updated_at or (report.timestamp and report.timestamp >= device.last_known_location_updated_at):
+            return report.latitude, report.longitude
+    if device.latitude is not None and device.longitude is not None:
+        return device.latitude, device.longitude
+    return None, None
