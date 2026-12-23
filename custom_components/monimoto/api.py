@@ -17,6 +17,7 @@ from .const import (
     ENDPOINT_REPORTS_TMPL, ENDPOINT_SNOOZE_TMPL, ENDPOINT_TRACK_TMPL,
 )
 from .models import MonimotoDevice, MonimotoReport
+from .route_policy import is_allowed_request
 
 
 class MonimotoApiError(Exception):
@@ -94,6 +95,9 @@ class MonimotoApiClient:
         self._last_refresh_success_at = None
         self._refresh_result = "not_attempted"
         self._token_needs_save = False
+        self._refresh_outcome_unknown = False
+        self._last_client_rejection = None
+        self._stage_history = {}
 
     def diagnostics(self):
         return {
@@ -104,10 +108,17 @@ class MonimotoApiClient:
             "refresh_token_present": bool(self._token and self._token.refresh_token),
             "last_refresh_success_at": self._last_refresh_success_at,
             "refresh_result": self._refresh_result,
+            "refresh_outcome_unknown": self._refresh_outcome_unknown,
+            "last_client_rejection": (dict(self._last_client_rejection) if self._last_client_rejection else None),
+            "stage_history": {stage: dict(event) for stage, event in self._stage_history.items()},
         }
 
     def _record(self, stage, status, result):
         self._last_request = {"stage": stage, "http_status": status, "result": result}
+        event = {"http_status": status, "result": result, "at": datetime.now(UTC).isoformat()}
+        self._stage_history[stage] = event
+        if status == 417:
+            self._last_client_rejection = {"stage": stage, **event}
 
     @staticmethod
     def _retry_delay(value):
@@ -130,6 +141,7 @@ class MonimotoApiClient:
     def set_token(self, token):
         self._token = token
         self._token_needs_save = False
+        self._refresh_outcome_unknown = False
 
     def _save_token(self, token):
         self._token = token
@@ -161,6 +173,10 @@ class MonimotoApiClient:
                 "Accept": "application/json", "Accept-Language": "en"}
 
     async def _request(self, method, path, *, stage, auth_request=False, **kwargs):
+        if not is_allowed_request(method, path, stage, allow_commands=self._allow_commands):
+            # Do not log the supplied route, which could contain private data.
+            self._record("policy", None, "route_not_allowed")
+            raise MonimotoApiError("route_not_allowed")
         if time.monotonic() < self._cooldown_until:
             self._record(stage, None, "cooldown")
             raise MonimotoRateLimitError("rate_limited")
@@ -217,19 +233,34 @@ class MonimotoApiClient:
             self._persist_pending_token()
             if observed is not None and self._token is not observed:
                 return self._token
+            if self._refresh_outcome_unknown:
+                self._record("refresh", None, "previous_refresh_outcome_unknown")
+                raise MonimotoApiError("previous_refresh_outcome_unknown")
             if not self._token or not self._token.refresh_token:
                 self._record("refresh", None, "no_refresh_token")
                 self._refresh_result = "no_refresh_token"
                 raise MonimotoAuthError("no_refresh_token")
             previous = self._token.refresh_token
+            request_count_before_refresh = self._request_count
             try:
                 data = await self._request("post", ENDPOINT_AUTH_TOKENS, stage="refresh", auth_request=True,
                     auth=self._basic_auth("refresh"), json={"refresh_token": previous})
                 token = TokenData.from_refresh_response(data)
                 if not token.refresh_token:
                     token.refresh_token = previous
+            except asyncio.CancelledError:
+                if self._request_count > request_count_before_refresh:
+                    self._refresh_outcome_unknown = True
+                    self._refresh_result = "cancelled_after_request"
+                raise
             except MonimotoApiError as err:
                 self._refresh_result = str(err)
+                status = self._last_request["http_status"]
+                if (str(err) in ("request_failed", "invalid_token_response")
+                    or (status is not None and 500 <= status < 600)):
+                    # The server may have rotated the token before the error.
+                    # Never automatically replay this grant in the same client.
+                    self._refresh_outcome_unknown = True
                 raise
             # A rotated token must be saved before any further cloud request.
             # Keep it in memory even if local persistence fails: the old token

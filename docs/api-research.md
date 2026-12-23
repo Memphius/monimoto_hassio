@@ -40,3 +40,7 @@ Request vendor-approved read-only API access, documented authorization, scopes, 
 - Further repository search returned the previously identified integrations and unrelated projects or firmware mirrors. The dev branch of antonio-rodrigues/monimoto-ha did not return verifiable code search results. No additional documented client registration, supported refresh grant or public API was verified.
 
 The vendor inquiry now requests the Data Act data-access procedure and asks for an independent test identity. It has not been sent. No production token was read, copied, refreshed or replaced during this investigation.
+
+## 0.1.8 static APK review
+
+[Complete route inventory and version-control findings](apk-research-0.1.8.md). The existing base host is confirmed in the supplied archive; no enterprise API address or supported alternative authentication contract was found.
