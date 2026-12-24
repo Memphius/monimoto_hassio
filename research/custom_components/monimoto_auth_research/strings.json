@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monimoto authentication research",
+        "description": "Use only a separate test account and credentials issued by Monimoto for your independent client. Submission may send one verification email. No account entry or token is saved. Wait at least two hours between requests. Do not copy mobile app credentials.",
+        "data": {
+          "email": "Test account email",
+          "client_id": "Independent client ID",
+          "client_secret": "Independent client secret",
+          "profile": "Request profile",
+          "confirm_test_account": "I authorize one challenge request using a separate test account"
+        }
+      }
+    },
+    "error": {
+      "consent": "Confirm the separate test account and single request.",
+      "invalid_input": "Enter a valid email and independently issued client credentials."
+    },
+    "abort": {
+      "primary_account": "The email matches an existing Monimoto integration. Use the separate test account.",
+      "cooldown": "Research cooldown is active. No request was sent.",
+      "storage_error": "The cooldown could not be safely recorded or updated. Stop testing.",
+      "probe_result": "Research request finished. Profile: {profile}. HTTP: {status}. Result: {category}. No account entry or token was saved."
+    }
+  }
+}

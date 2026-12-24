@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monimoto-authenticatieonderzoek",
+        "description": "Gebruik uitsluitend een apart testaccount en door Monimoto voor jouw onafhankelijke client verstrekte API-inloggegevens. Verzenden kan één verificatiemail versturen. Er wordt geen accountkoppeling of token opgeslagen. Wacht minstens twee uur tussen verzoeken. Gebruik geen inloggegevens uit de mobiele app.",
+        "data": {
+          "email": "E-mailadres testaccount",
+          "client_id": "Onafhankelijke client-ID",
+          "client_secret": "Onafhankelijke client-secret",
+          "profile": "Aanvraagprofiel",
+          "confirm_test_account": "Ik geef toestemming voor één aanmeldverzoek met een apart testaccount"
+        }
+      }
+    },
+    "error": {
+      "consent": "Bevestig het aparte testaccount en het eenmalige verzoek.",
+      "invalid_input": "Vul een geldig e-mailadres en onafhankelijk verstrekte API-inloggegevens in."
+    },
+    "abort": {
+      "primary_account": "Het e-mailadres komt overeen met een bestaande Monimoto-integratie. Gebruik het aparte testaccount.",
+      "cooldown": "De onderzoekspauze is actief. Er is geen verzoek verstuurd.",
+      "storage_error": "De onderzoekspauze kon niet veilig worden vastgelegd of bijgewerkt. Stop met testen.",
+      "probe_result": "Onderzoeksverzoek afgerond. Profiel: {profile}. HTTP: {status}. Resultaat: {category}. Er is geen accountkoppeling of token opgeslagen."
+    }
+  }
+}
