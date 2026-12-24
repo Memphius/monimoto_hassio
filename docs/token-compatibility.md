@@ -70,3 +70,19 @@ scheduled save, restoring an old backup, or a server-side rotation outside the
 client can still cause loss of a session. Do not copy production credentials for
 testing. The new isolated HA lifecycle test checks setup, registry stability,
 reload, unload, and no refresh on an unexpired synthetic legacy token.
+
+
+## 0.1.10 update
+
+A separate local authentication guard pauses authentication for at least two
+hours after a 417 response and honors 429 Retry-After cooldowns. It is shared
+between clients recreated in a single HA setup flow, so editing input does
+not cause repeated rejected requests. The guard checks before starting a
+refresh-pending write. A previously valid bearer token is not deleted by the
+guard; already-authorized reads can still proceed subject to the normal
+request policy. The guard is in-memory and expires or disappears on a new
+flow or process restart. It is not proof of vendor rate-limit behavior, not a
+workaround, and not a guarantee of continued access.
+
+The explicit refresh-pending marker from 0.1.9 is unchanged. No production
+credential was accessed or used to validate the new code.

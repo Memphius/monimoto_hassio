@@ -9,7 +9,7 @@ package = types.ModuleType("monimoto")
 package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components/monimoto")]
 sys.modules["monimoto"] = package
 
-from monimoto.api import MonimotoApiClient, MonimotoApiError, MonimotoAuthError, TokenData
+from monimoto.api import AuthenticationGuard, MonimotoApiClient, MonimotoApiError, MonimotoAuthError, TokenData
 from monimoto.route_policy import is_allowed_request
 from monimoto.models import MonimotoDevice, MonimotoReport, newest_report, coordinates, latest_gps_fix, gps_fix_time
 
@@ -407,6 +407,102 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         await c.async_get_devices()
         self.assertEqual([x[0] for x in s.calls], ["get"])
         self.assertTrue(c.diagnostics()["refresh_outcome_unknown"])
+
+
+class AuthenticationDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_417_blocks_new_authentication_not_existing_bearer_read(self):
+        session = Session((417, {}), (200, []))
+        c = client(session)
+        with self.assertRaisesRegex(MonimotoAuthError, "client_rejected"):
+            await c.async_request_email_login()
+        for attempt in range(2):
+            with self.assertRaisesRegex(MonimotoAuthError, "client_rejected"):
+                await c.async_request_email_login()
+        self.assertEqual(len(session.calls), 1)
+        self.assertGreaterEqual(c.diagnostics()["authentication_cooldown_seconds_remaining"], 7199)
+        self.assertEqual(c.diagnostics()["last_request"]["result"], "client_rejection_cooldown")
+        self.assertEqual(c.diagnostics()["last_client_rejection"]["http_status"], 417)
+        self.assertEqual(await c.async_get_devices(), [])
+        self.assertEqual(len(session.calls), 2)
+        self.assertTrue(all(call[2]["expect100"] is False for call in session.calls))
+        self.assertFalse(c.diagnostics()["expect100_enabled"])
+
+    async def test_replacing_client_in_same_flow_does_not_clear_guard(self):
+        guard = AuthenticationGuard()
+        first = client(Session((417, {})), auth_guard=guard)
+        with self.assertRaises(MonimotoAuthError):
+            await first.async_request_email_login()
+        second = client(Session(), auth_guard=guard)
+        with self.assertRaisesRegex(MonimotoAuthError, "client_rejected"):
+            await second.async_request_email_login()
+        self.assertEqual(second.diagnostics()["request_count"], 0)
+
+    async def test_rate_limit_survives_replacing_client_in_same_flow(self):
+        guard = AuthenticationGuard()
+        first = client(Session((429, {}, {"Retry-After": "10800"})), auth_guard=guard)
+        with self.assertRaisesRegex(MonimotoApiError, "rate_limited"):
+            await first.async_request_email_login()
+        second = client(Session(), auth_guard=guard)
+        with self.assertRaisesRegex(MonimotoApiError, "rate_limited"):
+            await second.async_request_email_login()
+        self.assertGreaterEqual(second.diagnostics()["authentication_cooldown_seconds_remaining"], 10799)
+        self.assertEqual(second.diagnostics()["request_count"], 0)
+
+    async def test_rejected_refresh_cooldown_writes_no_second_marker(self):
+        marks = []
+        session = Session((417, {}))
+        c = client(session, expired=True, on_token=lambda t: None, on_refresh_pending=marks.append)
+        for _ in range(2):
+            with self.assertRaisesRegex(MonimotoAuthError, "client_rejected"):
+                await c.async_get_devices()
+        self.assertEqual(marks, [True, False])
+        self.assertEqual(len(session.calls), 1)
+        self.assertFalse(c.diagnostics()["refresh_outcome_unknown"])
+
+    async def test_inherited_expect_header_refused_before_network_or_refresh_marker(self):
+        session = Session()
+        session.headers = {"eXpEcT": "100-continue"}
+        marks = []
+        c = client(session, expired=True, on_token=lambda t: None, on_refresh_pending=marks.append)
+        with self.assertRaisesRegex(MonimotoApiError, "unexpected_expect_header"):
+            await c.async_get_devices()
+        self.assertEqual(session.calls, [])
+        self.assertEqual(marks, [])
+        self.assertEqual(c.diagnostics()["request_count"], 0)
+
+    async def test_known_417_message_only_categorical_diagnostics(self):
+        import json
+        class Body:
+            def __init__(self, value):
+                self.value = value
+            async def iter_chunked(self, size):
+                for i in range(0, len(self.value), size):
+                    yield self.value[i:i+size]
+        for data, expected in (
+            ({"error_localized": "Update the app to the latest version; fixture-private-email"}, "update_app_message"),
+            ({"error": "fixture-private-email"}, "other_json"),
+            ({"error": "x"*9000}, "oversized"),
+        ):
+            with self.subTest(category=expected):
+                response = Response(417, {}, {"Content-Type": "application/json"})
+                response.content = Body(json.dumps(data).encode())
+                s = Session()
+                s.post = lambda *a, **k: response
+                c = client(s)
+                with self.assertRaisesRegex(MonimotoAuthError, "client_rejected"):
+                    await c.async_request_email_login()
+                self.assertEqual(c.diagnostics()["last_client_rejection"]["response_category"], expected)
+                self.assertNotIn("fixture-private-email", repr(c.diagnostics()))
+
+    async def test_guard_expiry_allows_explicit_new_attempt(self):
+        guard = AuthenticationGuard()
+        guard.block(1, "client_rejected")
+        guard.until = 0
+        s = Session((200, {"uid": "fixture", "email_challenge": "fixture-code"}))
+        c = client(s, auth_guard=guard)
+        await c.async_request_email_login()
+        self.assertEqual(len(s.calls), 1)
+
 
 
 class RoutePolicyTests(unittest.TestCase):

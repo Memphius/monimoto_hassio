@@ -30,7 +30,7 @@
     "error": {
       "cannot_connect": "Cannot connect",
       "authorize_failed": "Authorization failed",
-      "client_rejected": "Monimoto rejected this client (HTTP 417). Contact Monimoto.",
+      "client_rejected": "Monimoto rejected this client (HTTP 417). Stop retrying and contact Monimoto. This flow pauses authentication attempts for at least 2 hours.",
       "rate_limited": "Monimoto is rate limiting requests. Wait at least 15 minutes before trying again.",
       "invalid_auth": "API client authentication was rejected. Use only credentials issued by Monimoto.",
       "forbidden": "Monimoto denied access (HTTP 403). Contact Monimoto."

@@ -1,0 +1,32 @@
+# Authentication validation plan — 0.1.10
+
+Development candidate only. No production upgrade or stable release.
+
+## Offline validation
+
+- Confirm the client never requests Expect: 100-continue, refuses inherited Expect headers and keeps TLS validation enabled and redirects disabled.
+- Simulate 401, 403, 417, 429, 5xx and timeouts with fake responses.
+- Classify a known update-app error without retaining body contents. Cap inspection at 4096 bytes; other/oversized/non-JSON results are categorical.
+- Confirm a 417 pauses further authentication attempts for at least two hours, including a recreated client inside the same setup flow. Confirm 429 preserves Retry-After across edits in that flow.
+- Test that an already valid bearer token can still read after a client rejection and that a blocked refresh writes no additional pending marker.
+- Verify isolated synthetic legacy setup/reload and config-flow rejection handling in HA CI. No real API requests.
+
+## Manual official-app comparison (later, optional)
+
+1. Record the current HA entry state, latest recorded report timestamp and recent integration errors locally; retain the working entry and primary official app.
+2. On another owner-controlled phone or supported tablet, install/update the official app from its store. Record platform and app version. Use the same sign-in method as the primary account, not a different email/phone/Apple account.
+3. Request one verification code and remain on the entry screen. Enter it yourself; never share the code.
+4. Record only whether challenge, confirmation and device listing succeeded, and the categorical error if any. Do not re-pair or reset the tracker, change alarm settings, expose identifiers or copy tokens.
+5. Check on the primary phone and HA that the existing session and alarm app remain available. A successful sign-in on another device does not guarantee every session remains valid.
+6. If login fails, stop and wait as advised by vendor support; do not make automated retries.
+
+A successful official-app login plus historical 417 from this integration supports an account-versus-client distinction, but it does not identify a missing header or prove simultaneous session validity.
+
+## Vendor documentation needed
+
+- A supported enterprise or owner API base URL and current OpenAPI/Swagger/request documentation.
+- Independent read-only client registration, permitted account types, scope and refresh lifetime/rotation contract, rate limits, test/sandbox account.
+- Whether an already-paired consumer tracker can be read with consent without changing subscription, pairing or existing app sessions.
+- Machine-readable data access procedure for connected-product owners, where applicable.
+
+See [vendor request draft](vendor-api-request.md), [research evidence](api-research.md) and [existing release gates](release-gates-0.1.9.md). No supported replacement authentication route has been verified.

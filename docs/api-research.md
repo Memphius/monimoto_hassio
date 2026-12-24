@@ -44,3 +44,15 @@ The vendor inquiry now requests the Data Act data-access procedure and asks for 
 ## 0.1.8 static APK review
 
 [Complete route inventory and version-control findings](apk-research-0.1.8.md). The existing base host is confirmed in the supplied archive; no enterprise API address or supported alternative authentication contract was found.
+
+
+## 0.1.10 follow-up — 2026-12-24
+
+- [Official Monimoto Business](https://monimoto.com/business/) and [UK Business portal feature description](https://monimoto.com/uk/business/) describe fleet management, location history, daily location and battery data, account/user management and email updates. Public marketing pages do not provide concrete API requests or authentication documentation.
+- [THE PACK, July 2024](https://thepack.news/monimoto-launched-their-newest-advancement-in-anti-theft-gps-tracking-technology/) independently describes B2B adaptation of Monimoto's API/backend. The article provides a business contact, not an API specification. Together with the Construction Equipment report, it supports asking for enterprise API documentation.
+- [Monimoto login troubleshooting, updated December 8, 2026](https://support.monimoto.com/hc/en-us/articles/44369586744087-Troubleshooting-Account-Login-and-Authentication-Issues) advises using the current app, keeping the OTP screen open, waiting after repeated failed logins, and avoiding duplicate accounts with different sign-in methods.
+- [Multiple-phone login, updated December 10, 2026](https://support.monimoto.com/hc/en-us/articles/1500001886021-Can-I-receive-notifications-and-phone-calls-to-multiple-phones) confirms the same account can sign into multiple phones, with push notifications on each and calls to one registered phone number. [New-phone instructions](https://support.monimoto.com/hc/en-us/articles/44546016811543-I-changed-my-smartphone-What-do-I-need-to-do-to-make-sure-Monimoto-works) explain that pairing again is unnecessary.
+- The [HTTP standard](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.18) defines 417 as an unmet Expect-header condition. The historical integration did not explicitly set that header; the candidate now explicitly disables 100-continue and refuses inherited Expect headers. The reported Monimoto update-app message is application-level evidence only, not a confirmed attestation requirement.
+- The [European Commission Data Act explainer](https://digital-strategy.ec.europa.eu/en/factpages/data-act-explained) is another reason to ask for a supported data-access procedure; it does not establish access to a specific private endpoint.
+
+No public enterprise API specification, base URL, headers, request examples or consumer-to-enterprise account mapping were verified. No live authentication attempt or production token renewal was performed.
