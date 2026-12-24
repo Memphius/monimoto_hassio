@@ -1,0 +1,12 @@
+{
+  "domain": "monimoto_auth_research",
+  "name": "Monimoto Authentication Research",
+  "codeowners": ["@Memphius"],
+  "config_flow": true,
+  "documentation": "https://github.com/Memphius/monimoto_hassio/tree/auth-probe-0.1.11/research",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/Memphius/monimoto_hassio/issues",
+  "requirements": [],
+  "version": "0.1.11"
+}
