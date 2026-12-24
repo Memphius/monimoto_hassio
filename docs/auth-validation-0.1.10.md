@@ -41,6 +41,13 @@ A newly created, separate test account with no paired tracker or subscription wa
 | Sign-in using the same test account in the official app | Owner report | Email verification code received and login succeeded. |
 | Existing HA integration | Read-only HA config-entry inspection after both tests | One existing Monimoto entry remains loaded. |
 
-This reproduces Issue #1 in an independent account and supports a client/request-specific authentication rejection rather than a general inability of this account to sign in. The official app's platform/version and network exchange were not observed; it is not established which header, credential, app version, endpoint or attestation condition differs. No claim is made about device retrieval or refresh for the unpaired test account. The installed legacy flow, not the 0.1.10 candidate, was tested. No production token was accessed, copied or deliberately refreshed, and no existing config entry was changed or reloaded. Do not retry the rejected legacy login automatically.
+This reproduces Issue #1 in an independent account and supports a client/request-specific authentication rejection rather than a general inability of this account to sign in. The owner subsequently identified the successful official app as iOS 2.8.0 (build 3276). Apple's public version history corroborates version 2.8.0, but not the reported build number. The network exchange was not observed; it is not established which header, credential, app version, endpoint or attestation condition differs. No claim is made about device retrieval or refresh for the unpaired test account. The installed legacy flow, not the 0.1.10 candidate, was tested. No production token was accessed, copied or deliberately refreshed, and no existing config entry was changed or reloaded. Do not retry the rejected legacy login automatically.
 
-Next: record the official app's platform and version, request the supported authentication contract from Monimoto, then validate the independent test-account lifecycle before any production upgrade.
+Next: request the supported authentication contract from Monimoto, then validate the independent test-account lifecycle before any production upgrade.
+
+### Version reference verification
+
+- [Apple App Store](https://apps.apple.com/us/app/monimoto/id1236727834) lists iOS version 2.8.0 as a recent release; its notes do not document the authentication contract.
+- [Google Play](https://play.google.com/store/apps/details?id=com.monimoto.android&gl=us) lists an Android update dated 15 December 2026.
+- [APKPure mirror](https://apkpure.net/monimoto/com.monimoto.android) lists Android 2.1.21 dated 17 December 2026. Its published SHA-256 matches the archive hash documented in [APK research](apk-research-0.1.8.md). This confirms consistency with the mirror listing, not authenticity or the developer's signing certificate.
+- iOS and Android are separately versioned platforms. The successful iOS test cannot establish that the Android client sends the same requests, has the same version policy or uses the same server-side credential scheme.
