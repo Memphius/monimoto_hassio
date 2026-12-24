@@ -114,3 +114,53 @@ are included here.
 General context: [Firebase Cloud Messaging registration documentation](https://firebase.google.com/docs/cloud-messaging/manage-tokens)
 and [Monimoto's alarm notification documentation](https://support.monimoto.com/hc/en-us/articles/1500001977022-Will-Monimoto-sound-an-alarm).
 Neither documents the Monimoto POST app contract.
+
+
+### HTTP 417 history and transport isolation — 24 December 2026
+
+- [Independent integration commit 2116842](https://github.com/Bora2k3/monimoto/commit/2116842dbcaf33bcc6cf43e8659155e590b6feee)
+  on 28 May 2026 explicitly addresses HTTP 417 at sign-in by changing client
+  identification. A subsequent commit that day changes version/platform
+  metadata. Neither available commit message establishes a successful live
+  sign-in; the pull request details were not accessible. Do not copy mobile
+  identity or credentials.
+- The [Android version history](https://apkpure.net/monimoto/com.monimoto.android/versions)
+  records 2.1.4 on 9 May (API and security changes), 2.1.12 on 25 July
+  (security/stability changes), and 2.1.16 on 2 October (login screen changes).
+  The public [iOS version history](https://apps.apple.com/us/app/monimoto/id1236727834)
+  lists 2.4.2 on 25 July. The same day is the creation date of
+  [Issue #1](https://github.com/Memphius/monimoto_hassio/issues/1). This temporal
+  association is not proof of a server-side rollout, and the May commit
+  establishes that a 417 was considered earlier than the July issue.
+- [Official Monimoto support guidance](https://support.monimoto.com/hc/en-us/articles/44369586744087-Troubleshooting-Account-Login-and-Authentication-Issues)
+  dated 8 December mentions outdated app releases and temporary login locks;
+  it does not document the API error contract.
+
+**Offline transport check:** extracted the exact legacy email-login method from
+installed revision 9b21f228c755ca656fc120d7c9bf2e78ab91ea9e, replaced the
+client/account identity with synthetic values and sent it only to a loopback
+HTTP server using aiohttp 3.14.5 and a default ClientSession. The server observed
+POST, HTTP/1.1, JSON, and no Expect header. A mock HTTP 417 JSON response with
+the update-app message reproduced the integration's exception. No connections
+to Monimoto were made. The legacy config flow uses HA's shared session and
+neither it nor the login method explicitly supplies Expect. This lowers the
+likelihood of a conventional [RFC 9110 Expect failure](https://www.rfc-editor.org/rfc/rfc9110.html#name-417-expectation-failed)
+but does not exclude behavior from production session configuration or
+intermediaries that were not captured.
+
+**Android model comparison:** a targeted DEX inspection of JSON adapters
+identified four fields in the current AuthData model, covering email, phone,
+account identity and locale/language, the same semantic categories present in
+the historical HA email-login payload. The challenge and refresh model classes
+still exist (five and one declared fields respectively). No explicit
+app-version or attestation category was found within AuthData. This checks model
+categories, not actual values, transport headers, interceptors, server policy
+or iOS implementation, and is not proof of a complete authentication contract.
+
+Working diagnosis: the evidence favors application-level rejection of a
+legacy client or its authorization/metadata over a standard Expect failure,
+basic connectivity failure, tracker subscription issue, or absent additional
+login-body field. The independent official-app test establishes a working
+account, not a supported independent API credential. The exact server-side
+condition remains unverified. No production tokens, requests or settings were
+changed.
