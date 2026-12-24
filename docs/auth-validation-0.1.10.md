@@ -51,3 +51,43 @@ Next: request the supported authentication contract from Monimoto, then validate
 - [Google Play](https://play.google.com/store/apps/details?id=com.monimoto.android&gl=us) lists an Android update dated 15 December 2026.
 - [APKPure mirror](https://apkpure.net/monimoto/com.monimoto.android) lists Android 2.1.21 dated 17 December 2026. Its published SHA-256 matches the archive hash documented in [APK research](apk-research-0.1.8.md). This confirms consistency with the mirror listing, not authenticity or the developer's signing certificate.
 - iOS and Android are separately versioned platforms. The successful iOS test cannot establish that the Android client sends the same requests, has the same version policy or uses the same server-side credential scheme.
+
+
+### Android dependency comparison — 24 December 2026
+
+The previously supplied Android 2.1.21 archive was rechecked offline; its SHA-256
+still matches the recorded mirror digest. Both DEX files were inspected, without
+executing the app. Package metadata identifies Firebase Authentication 24.0.1,
+Firebase Auth Interop 20.0.0, and Google Play Integrity 1.6.0. Named classes for
+Firebase Installations, Cloud Messaging and Remote Config are also present.
+
+A DEX instruction-width-aware scan counted 62,435 methods containing bytecode
+and found references to the Play Integrity SDK from 24 invoke instructions in
+classes outside the recognizable Play Integrity and Firebase Authentication
+namespaces. There were no direct invoke instructions targeting that SDK from the
+clear-text Monimoto package namespace. This is not a complete call graph:
+obfuscated classes cannot be attributed reliably, and indirect or reflective
+calls are not excluded. These counts do not establish use during sign-in, a
+specific attestation requirement, or the cause of the 417.
+
+The [Firebase Auth 24.0.1 dependency listing](https://mvnrepository.com/artifact/com.google.firebase/firebase-auth/24.0.1/dependencies)
+includes Play Integrity, and [Firebase's phone authentication documentation](https://firebase.google.com/docs/auth/android/phone-auth)
+describes its use for app verification. Therefore the dependency alone is not
+evidence of a Monimoto-specific enforcement policy. [Android documentation](https://developer.android.com/google/play/integrity/overview)
+describes the general protection mechanism. Android evidence does not establish
+the corresponding implementation on iOS.
+
+The static interface declares separate login, challenge confirmation, token
+renewal and app-metadata operations. The exact runtime ordering and whether app
+metadata is required before login have not been verified. In particular, the
+successful iOS email-code challenge does not prove a distinct registration
+request or a particular credential or header is required.
+
+Release decision unchanged: no verified supported independent authentication
+contract; do not activate the unverified app operation or automate another
+rejected login. Request clarification from the vendor whether a supported
+read-only integration can register a client independently, whether client
+verification applies to it, and whether the existing email-code flow is
+supported for that client type. No APK bytes, credentials, personal information,
+proprietary implementation, live requests or production state changes are
+included in this research.
