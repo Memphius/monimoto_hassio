@@ -164,3 +164,71 @@ login-body field. The independent official-app test establishes a working
 account, not a supported independent API credential. The exact server-side
 condition remains unverified. No production tokens, requests or settings were
 changed.
+
+
+### Historical Android archive comparison — 24 December 2026
+
+The owner supplied three older XAPK archives for offline comparison with 2.1.21.
+No app was installed or executed. The archives declare the same package name
+(com.monimoto.android) and the following build IDs and SHA-256 digests:
+
+| Version | Build | Archive SHA-256 |
+| --- | --- | --- |
+| 2.1.1 | 86398724 | 3b3e1313f0eabc6e3a3e286034b3d3b8a9bd526aa83a920eb1b9c07790b934d6 |
+| 2.1.4 | 90142859 | 3c5502cfba19ee9c8752f9c1a836394daf03ee8a64b08c68e70a95aff9348314 |
+| 2.1.12 | 96568348 | c026873e0855918e17d6948de0b47c9d7f19216144b0fb9fedbde6d4a2833b5a |
+| 2.1.21 | 109167483 | 9b7b424ebecd29066eca03dcfbabb0360c7e68a05f175e1430f407770b37e0f0 |
+
+All four base APKs contain identical certificate bytes in their v2/v3 signing
+blocks (matching certificate SHA-256). This comparison does not cryptographically
+validate APK signatures or authenticate the publishing identity.
+
+| Static observation | 2.1.1 | 2.1.4 | 2.1.12 | 2.1.21 |
+| --- | --- | --- | --- | --- |
+| Octopus service host | present | present | present | present |
+| Known unique relative-route literals (25 previously identified) | 23 | 25 | 25 | 25 |
+| Login interface declarations | 2 | 2 | 2 | 2 |
+| Confirm, refresh and app interface declarations (each) | 1 | 1 | 1 | 1 |
+| AuthData / AppData / ChallengeConfirmation / RefreshToken field counts | 4 / 6 / 5 / 1 | same | same | same |
+| Firebase Authentication library | 24.0.1 | 24.0.1 | 24.0.1 | 24.0.1 |
+| Google Play Integrity library | 1.6.0 | 1.6.0 | 1.6.0 | 1.6.0 |
+| reCAPTCHA library | 18.6.1 | 18.6.1 | 18.6.1 | 18.6.1 |
+| Named Firebase Remote Config classes | 0 | 3 | 3 | 3 |
+| Named remote-config defaults XML | absent | present | present | present |
+| Recognized forced-update policy key categories in that XML | not found | 4 (2 Android, 2 iOS) | same | same |
+
+The two additional known route literals in 2.1.4 concern location sharing;
+they are not new login routes. DEX method annotations establish that login,
+confirmation, refresh and app metadata operations are declared on the same
+interface and use the same annotation type within each archive. The recognized
+JSON adapter field categories also remain identical across versions. This does
+not prove actual request values, runtime ordering, header contracts or
+authorization. In particular, app metadata registration was already present
+in March, so its existence is not an explanation for a newly introduced 417.
+
+The binary XML defaults resource is byte-identical across 2.1.4, 2.1.12 and
+2.1.21 (SHA-256 e03a204b4ba32bc00585879f61f3527c96bb66b394ea9018b3797dfe15eaa718).
+The earlier archive still has DEX strings matching broad version-policy
+patterns, so absence of the named Remote Config SDK and resource does not prove
+absence of all version checks in 2.1.1.
+
+The DEX instruction scan counted 61,063 / 62,054 / 62,113 / 62,435 methods
+containing code; SDK-targeting invoke instructions outside the recognizable
+Play Integrity and Firebase Authentication namespaces total 22 / 23 / 23 / 24
+respectively (including five from the clear-text Monimoto namespace in 2.1.1).
+Thus direct SDK references predate the documented July failure; differences in
+obfuscation and indirect calls make it impossible to infer a new server-side
+attestation requirement from these counts.
+
+[Google's minimum-version Remote Config documentation](https://firebase.google.com/docs/remote-config/use-cases/minimum-version)
+explains the general mechanism for client-side mandatory updates. The May
+addition is a meaningful correlation with the integration API changelog and
+subsequent 417 reports. It does not establish a backend rejection rule, remote
+flag values, policy activation dates or the successful iOS client's request.
+The strongest remaining diagnosis is changed client acceptance or version
+policy, not a newly added login endpoint or a demonstrably new integrity SDK.
+
+No raw APK material, nonpublic client identifiers, credentials, actual
+configuration flag values or instructions to falsify client identity are
+published. No requests were made to Monimoto, production sessions were not
+touched, and no integration version was released.
