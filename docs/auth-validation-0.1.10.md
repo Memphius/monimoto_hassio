@@ -11,7 +11,7 @@ Development candidate only. No production upgrade or stable release.
 - Test that an already valid bearer token can still read after a client rejection and that a blocked refresh writes no additional pending marker.
 - Verify isolated synthetic legacy setup/reload and config-flow rejection handling in HA CI. No real API requests.
 
-## Manual official-app comparison (later, optional)
+## Manual official-app comparison (test account recommended)
 
 1. Record the current HA entry state, latest recorded report timestamp and recent integration errors locally; retain the working entry and primary official app.
 2. On another owner-controlled phone or supported tablet, install/update the official app from its store. Record platform and app version. Use the same sign-in method as the primary account, not a different email/phone/Apple account.
@@ -30,3 +30,17 @@ A successful official-app login plus historical 417 from this integration suppor
 - Machine-readable data access procedure for connected-product owners, where applicable.
 
 See [vendor request draft](vendor-api-request.md), [research evidence](api-research.md) and [existing release gates](release-gates-0.1.9.md). No supported replacement authentication route has been verified.
+
+## Paired manual test — 24 December 2026
+
+A newly created, separate test account with no paired tracker or subscription was used by the owner.
+
+| Step | Evidence | Result |
+| --- | --- | --- |
+| New sign-in via installed legacy HA integration | HA system log at 10:33:46 UTC | Login request rejected with HTTP 417; server classified the response as unauthorized with an update-app message. |
+| Sign-in using the same test account in the official app | Owner report | Email verification code received and login succeeded. |
+| Existing HA integration | Read-only HA config-entry inspection after both tests | One existing Monimoto entry remains loaded. |
+
+This reproduces Issue #1 in an independent account and supports a client/request-specific authentication rejection rather than a general inability of this account to sign in. The official app's platform/version and network exchange were not observed; it is not established which header, credential, app version, endpoint or attestation condition differs. No claim is made about device retrieval or refresh for the unpaired test account. The installed legacy flow, not the 0.1.10 candidate, was tested. No production token was accessed, copied or deliberately refreshed, and no existing config entry was changed or reloaded. Do not retry the rejected legacy login automatically.
+
+Next: record the official app's platform and version, request the supported authentication contract from Monimoto, then validate the independent test-account lifecycle before any production upgrade.
