@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import json
 import time
 from email.utils import parsedate_to_datetime
 from dataclasses import dataclass, field
@@ -30,6 +31,51 @@ class MonimotoRateLimitError(MonimotoApiError):
 
 class MonimotoAuthError(MonimotoApiError):
     """Authentication failure."""
+
+
+@dataclass(slots=True)
+class AuthenticationGuard:
+    """Bound repeated authentication attempts within the current client/flow."""
+    until: float = 0.0
+    reason: str | None = None
+
+    def block(self, seconds: int, reason: str) -> None:
+        until = time.monotonic() + seconds
+        if until >= self.until:
+            self.until, self.reason = until, reason
+
+    @property
+    def remaining(self) -> int:
+        return max(0, math.ceil(self.until - time.monotonic()))
+
+    def check(self) -> None:
+        if self.remaining:
+            if self.reason == "client_rejected":
+                raise MonimotoAuthError("client_rejected")
+            raise MonimotoRateLimitError("rate_limited")
+
+
+async def _classify_client_rejection(response) -> str:
+    """Recognize a known vendor message, never retain response text or fields."""
+    mime = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+    if mime != "application/json" or not hasattr(response, "content"):
+        return "not_json_or_unavailable"
+    try:
+        # Keep the error-body inspection bounded even when content length is absent.
+        body = bytearray()
+        async for part in response.content.iter_chunked(1024):
+            body.extend(part)
+            if len(body) > 4096:
+                return "oversized"
+        data = json.loads(body)
+    except (ValueError, UnicodeError, aiohttp.ClientError, TimeoutError):
+        return "not_json_or_unavailable"
+    if not isinstance(data, dict):
+        return "other_json"
+    message = data.get("error_localized")
+    if isinstance(message, str) and "update the app to the latest version" in message.casefold():
+        return "update_app_message"
+    return "other_json"
 
 
 @dataclass(slots=True)
@@ -78,7 +124,7 @@ class TokenData:
 class MonimotoApiClient:
     def __init__(self, session, *, email, api_host=DEFAULT_API_HOST, verify_ssl=True,
                  client_id=None, client_secret=None, on_token=None, on_refresh_pending=None,
-                 allow_commands=False):
+                 allow_commands=False, auth_guard=None):
         if api_host.rstrip("/") != DEFAULT_API_HOST or verify_ssl is not True:
             raise MonimotoAuthError("unsafe_configuration")
         self._session = session
@@ -94,6 +140,7 @@ class MonimotoApiClient:
         self._token = None
         self._refresh_lock = asyncio.Lock()
         self._cooldown_until = 0.0
+        self._auth_guard = auth_guard if auth_guard is not None else AuthenticationGuard()
         self._last_request = {"stage": None, "http_status": None, "result": "not_attempted"}
         self._request_count = 0
         self._last_refresh_success_at = None
@@ -108,6 +155,9 @@ class MonimotoApiClient:
             "last_request": dict(self._last_request),
             "request_count": self._request_count,
             "cooldown_seconds_remaining": max(0, math.ceil(self._cooldown_until - time.monotonic())),
+            "authentication_cooldown_seconds_remaining": self._auth_guard.remaining,
+            "authentication_cooldown_reason": self._auth_guard.reason if self._auth_guard.remaining else None,
+            "expect100_enabled": False,
             "client_credentials_present": bool(self._client_id and self._client_secret),
             "refresh_token_present": bool(self._token and self._token.refresh_token),
             "last_refresh_success_at": self._last_refresh_success_at,
@@ -178,6 +228,24 @@ class MonimotoApiClient:
         return {"Authorization": f"Bearer {self._token.access_token}",
                 "Accept": "application/json", "Accept-Language": "en"}
 
+    def _check_auth_guard(self, stage):
+        try:
+            self._auth_guard.check()
+        except MonimotoAuthError:
+            self._record(stage, None, "client_rejection_cooldown")
+            raise
+        except MonimotoRateLimitError:
+            self._record(stage, None, "cooldown")
+            raise
+
+    def _check_expect_header(self, stage, headers=None):
+        # The integration neither requests 100 Continue nor accepts an
+        # inherited Expect header. Do not silently change a shared session.
+        for mapping in (getattr(self._session, "headers", {}), headers or {}):
+            if any(str(key).lower() == "expect" for key in mapping):
+                self._record(stage, None, "unexpected_expect_header")
+                raise MonimotoApiError("unexpected_expect_header")
+
     async def _request(self, method, path, *, stage, auth_request=False, **kwargs):
         if not is_allowed_request(method, path, stage, allow_commands=self._allow_commands):
             # Do not log the supplied route, which could contain private data.
@@ -186,16 +254,23 @@ class MonimotoApiClient:
         if time.monotonic() < self._cooldown_until:
             self._record(stage, None, "cooldown")
             raise MonimotoRateLimitError("rate_limited")
+        if auth_request:
+            self._check_auth_guard(stage)
+        self._check_expect_header(stage, kwargs.get("headers"))
         self._request_count += 1
         status = None
         try:
             request = getattr(self._session, method)
             async with request(self._api_host + path, ssl=True, allow_redirects=False,
-                               timeout=aiohttp.ClientTimeout(total=30), **kwargs) as resp:
+                               timeout=aiohttp.ClientTimeout(total=30), expect100=False, **kwargs) as resp:
                 status = resp.status
                 self._record(stage, status, "response")
                 if status == 417:
                     self._record(stage, status, "client_rejected")
+                    self._auth_guard.block(max(7200, self._retry_delay(resp.headers.get("Retry-After"))),
+                                           "client_rejected")
+                    rejection = self._last_client_rejection
+                    rejection["response_category"] = await _classify_client_rejection(resp)
                     raise MonimotoAuthError("client_rejected")
                 if status == 401:
                     self._record(stage, status, "unauthorized")
@@ -204,7 +279,9 @@ class MonimotoApiClient:
                     self._record(stage, status, "forbidden")
                     raise MonimotoAuthError("forbidden")
                 if status == 429:
-                    self._cooldown_until = time.monotonic() + self._retry_delay(resp.headers.get("Retry-After"))
+                    delay = self._retry_delay(resp.headers.get("Retry-After"))
+                    self._cooldown_until = time.monotonic() + delay
+                    self._auth_guard.block(delay, "rate_limited")
                     self._record(stage, status, "rate_limited")
                     raise MonimotoRateLimitError("rate_limited")
                 if not 200 <= status < 300:
@@ -250,6 +327,8 @@ class MonimotoApiClient:
             # Preflight before recording the pending grant. No write when the
             # client has no authorized credentials or is already rate limited.
             auth = self._basic_auth("refresh")
+            self._check_auth_guard("refresh")
+            self._check_expect_header("refresh")
             if time.monotonic() < self._cooldown_until:
                 self._record("refresh", None, "cooldown")
                 raise MonimotoRateLimitError("rate_limited")

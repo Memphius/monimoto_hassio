@@ -5,7 +5,7 @@
 
 Unofficial community integration for Monimoto trackers. Not endorsed by Monimoto.
 
-> **Development branch / 0.1.9 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
+> **Development branch / 0.1.10 candidate — not ready for deployment.** New sign-ins have been reported rejected with HTTP 417 ([issue #1](https://github.com/Memphius/monimoto_hassio/issues/1)). No supported public API or authorized replacement login mechanism has been verified. This candidate intentionally removes embedded app credentials; legacy sessions may stop working at token expiry. Do not replace a working installation until authorized authentication and Home Assistant runtime tests pass.
 
 ## How it works
 
@@ -39,7 +39,7 @@ Manual installation: copy `custom_components/monimoto` into your HA configuratio
 
 ## Diagnostics and privacy
 
-Open Settings → Devices & services → Monimoto → three-dot menu → Download diagnostics. The candidate exports counts, poll interval, request-stage enum, HTTP status, cooldown and credential-presence flags only. No raw response bodies or headers are exported. Do not upload raw cloud payloads, coordinates, serials, email, tokens or logs containing credentials. Existing registry entries, prior recorder history and backups are not erased by an upgrade. Existing enabled private sensors should be disabled manually if not needed; consider Recorder exclusions for location entities. Home Assistant stores config-entry credentials locally; protect backups.
+Open Settings → Devices & services → Monimoto → three-dot menu → Download diagnostics. The candidate exports counts, poll interval, request-stage enum, HTTP status, cooldown and credential-presence flags only. No raw response bodies or headers are exported. The 0.1.10 candidate can classify a bounded HTTP 417 JSON error as an update-app message without exporting the text. Do not upload raw cloud payloads, coordinates, serials, email, tokens or logs containing credentials. Existing registry entries, prior recorder history and backups are not erased by an upgrade. Existing enabled private sensors should be disabled manually if not needed; consider Recorder exclusions for location entities. Home Assistant stores config-entry credentials locally; protect backups.
 
 ## Authentication research
 
@@ -62,6 +62,14 @@ On Android, the official Home Assistant Companion app can expose notifications f
 - [Low tracker battery notification blueprint](blueprints/battery_low.yaml) (select your own sensor and notification action).
 - [Stale tracker report notification blueprint](blueprints/stale_report.yaml) (choose a threshold longer than the configured tracker check-in interval).
 - [Native dashboard example](examples/dashboard.yaml) (replace example entity IDs with your own).
+
+## 0.1.10 authentication investigation
+
+The [login validation plan](docs/auth-validation-0.1.10.md) records evidence and safe test steps. The official Business pages describe fleet data and access management, but do not publish an API base URL, request examples, authentication specification or developer registration. Published enterprise API reports are a reason to request documentation, not permission to assume app and enterprise credentials are interchangeable.
+
+The candidate explicitly disables HTTP Expect/100-continue and rejects an inherited Expect header before making a request. HTTP 417 remains a client rejection, not proof of a particular version or attestation mechanism. An allowlisted error category distinguishes the known update-app message from other or unreadable replies. Once HTTP 417 is received, the authentication guard pauses further login/confirmation/refresh calls for at least two hours during the current client or setup flow. Edits to credentials within that flow do not clear it. Ordinary already-authorized reads are not blocked by this guard alone. HTTP 429 honors the existing rate-limit policy (including longer Retry-After values) across edits in that flow. These are local safeguards, not Monimoto's documented lockout duration; a new flow or restart does not preserve the guard.
+
+A separate official-app sign-in on an unused phone or supported tablet can test the owner's login without deleting the working HA entry. A successful app sign-in cannot prove availability of independent API credentials. Keep the official alarm app active. Do not copy tokens or complete any production API reauthentication as a diagnostic.
 
 ## Development and release
 

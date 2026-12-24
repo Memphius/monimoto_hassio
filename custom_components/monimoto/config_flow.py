@@ -9,7 +9,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 
-from .api import MonimotoApiClient, MonimotoAuthError, MonimotoRateLimitError
+from .api import AuthenticationGuard, MonimotoApiClient, MonimotoAuthError, MonimotoRateLimitError
 from .const import (
     CONF_API_HOST,
     CONF_CLIENT_ID,
@@ -35,6 +35,7 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._email_challenge: str | None = None
         self._client = None
         self._reauth_entry = None
+        self._auth_guard = AuthenticationGuard()
 
     async def async_step_reauth(self, entry_data):
         self._reauth_entry = self._get_reauth_entry()
@@ -76,6 +77,7 @@ class MonimotoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     verify_ssl=True,
                     client_id=user_input[CONF_CLIENT_ID],
                     client_secret=user_input[CONF_CLIENT_SECRET],
+                    auth_guard=self._auth_guard,
                 )
 
             try:

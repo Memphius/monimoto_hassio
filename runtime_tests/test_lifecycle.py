@@ -76,3 +76,30 @@ async def test_legacy_entry_setup_reload_and_registry(hass, enable_custom_integr
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
     assert [method for method, _ in session.calls] == ["get"] * 4
+
+
+@pytest.mark.asyncio
+async def test_authentication_rejection_survives_credential_edit_in_flow(hass, enable_custom_integrations):
+    class RejectedResponse(Response):
+        status = 417
+
+    class RejectedSession:
+        def __init__(self):
+            self.calls = []
+        def post(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            return RejectedResponse({})
+
+    session = RejectedSession()
+    with patch("custom_components.monimoto.config_flow.async_get_clientsession", return_value=session):
+        flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        info = {"email": "fixture@example.invalid", "client_id": "fixture-client",
+                "client_secret": "fixture-secret", "poll_interval": 1800}
+        first = await hass.config_entries.flow.async_configure(flow["flow_id"], info)
+        assert first["errors"]["base"] == "client_rejected"
+        assert len(session.calls) == 1
+        assert session.calls[0][1]["expect100"] is False
+        second = await hass.config_entries.flow.async_configure(flow["flow_id"], {**info, "client_secret": "fixture-edited"})
+        assert second["errors"]["base"] == "client_rejected"
+        assert len(session.calls) == 1
+        assert not hass.config_entries.async_entries(DOMAIN)
