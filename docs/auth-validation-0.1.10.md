@@ -232,3 +232,69 @@ No raw APK material, nonpublic client identifiers, credentials, actual
 configuration flag values or instructions to falsify client identity are
 published. No requests were made to Monimoto, production sessions were not
 touched, and no integration version was released.
+
+
+### HTTP client and authentication sequence follow-up — 24 December 2026
+
+A further offline DEX scan identified methods calling the recognizable OkHttp
+request header-builder API. Counts are methods, not headers or network requests.
+
+| Category | 2.1.1 | 2.1.4 | 2.1.12 | 2.1.21 |
+| --- | ---: | ---: | ---: | ---: |
+| Named OkHttp code | 8 | 8 | 8 | 8 |
+| Other/obfuscated code | 13 | 13 | 16 | 16 |
+| Total | 21 | 21 | 24 | 24 |
+| Of total: recognizable Interceptor or Authenticator ancestry | 12 | 12 | 12 | 12 |
+
+The three additional methods between 2.1.4 and 2.1.12 are in the
+unclassified/obfuscated group, not newly identified Interceptor or
+Authenticator implementations. This does not establish that these methods
+participate in login or that existing interceptors are unchanged.
+
+A bounded reverse direct-call graph within individual DEX files (up to five
+calls) found two common callers of the confirmation and app metadata
+operations in all four versions. A separate three-call analysis found a
+relationship between package-version reads and both operations, and Remote
+Config SDK calls in the three later versions. No direct or bounded
+version-read relationship with the login operation or recognizable HTTP
+header-builder API was identified by that analysis. The graph does not resolve
+interface dispatch, cross-DEX callbacks or actual data flow, and common callers
+are not proof of runtime execution order. The most useful working model is
+an initial login challenge followed by confirmation and related app metadata
+handling; any earlier version eligibility check and the exact registration
+ordering remain unverified.
+
+The [App Store history](https://apps.apple.com/us/app/monimoto/id1236727834)
+lists release 2.8.0 with generic bug-fix notes and earlier versions 2.7.0/2.6.0
+with connection-performance improvements. This does not document the iOS
+authentication change, server destination, or authorization contract.
+[Official Monimoto Business](https://monimoto.com/business/) describes fleet
+and user management, location history and battery monitoring, but supplies no
+API client registration instructions on the marketing page. The previously
+identified Swagger page could not be retrieved via the available public web
+retrieval tool. No independently issued client registration procedure has
+been verified; this is not evidence that none exists.
+
+**Loopback HTTP emulation:** added tests/test_auth_transport.py with six
+tests exercising the candidate's actual aiohttp request implementation
+against a synthetic 127.0.0.1 HTTP server. The adapter only maps four
+previously reviewed operations to the local server. No real credentials or
+vendor requests are used. Python 3.12.16 / aiohttp 3.14.5, 69/69 unit tests passed
+locally (63 prior + six new). Scenarios: successful challenge/confirm/read
+of an empty account; rejected login (417) before challenge; rejected
+confirmation (417); rejected refresh (417); successful synthetic refresh;
+rate-limit (429). In every test the server observed no Expect header.
+The rejection guard prevents immediate repeats, a valid synthetic legacy
+token can still read after rejection, and no replacement token is saved
+on explicit rejection. The synthetic server's response logic is a fixture,
+not reconstructed Monimoto server behavior; transport is local HTTP, not
+a TLS or vendor connectivity test. No Android emulator was available, so
+the APKs were not executed. The tests emitted aiohttp deprecation warnings
+for BasicAuth and the auth argument; future aiohttp 4 compatibility should
+be addressed separately. Runtime HA CI is not asserted from these local
+tests.
+
+**Release decision:** further independent real authentication still blocked
+on a verified vendor-supported authorization contract. No production code,
+installed HA configuration, account, tracker or session was changed; no
+live sign-in, device command, registration or token renewal was performed.
