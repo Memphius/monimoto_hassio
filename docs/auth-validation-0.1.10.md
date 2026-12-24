@@ -91,3 +91,26 @@ verification applies to it, and whether the existing email-code flow is
 supported for that client type. No APK bytes, credentials, personal information,
 proprietary implementation, live requests or production state changes are
 included in this research.
+
+
+### App metadata operation — additional offline inspection
+
+A targeted inspection of the JSON adapter for the AppData model identified
+field-name categories for application version/build, operating system/platform,
+push registration, and user/account-related metadata. This is static model
+evidence, not a captured request. It supports the hypothesis that POST app
+registers or updates app metadata and push notification delivery. It is not
+proof that the operation initializes authentication or is required before
+login. A push registration operation can change server-side account state.
+
+The app model appears as an argument in one DEX method declaration; no separate
+string argument is declared there. Authentication could still be attached
+through the HTTP client, so the absence of that argument proves neither an
+anonymous nor an authenticated contract. No live POST was sent: the test account
+does not have an independently authorized API session and the production
+session must remain untouched. No field values or proprietary implementation
+are included here.
+
+General context: [Firebase Cloud Messaging registration documentation](https://firebase.google.com/docs/cloud-messaging/manage-tokens)
+and [Monimoto's alarm notification documentation](https://support.monimoto.com/hc/en-us/articles/1500001977022-Will-Monimoto-sound-an-alarm).
+Neither documents the Monimoto POST app contract.
